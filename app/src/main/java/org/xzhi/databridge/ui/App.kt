@@ -159,8 +159,10 @@ private fun AppScaffold(viewModel: MainViewModel) {
                 } else {
                     BrowserScreen(
                         state = browser,
+                        httpUrlFor = viewModel::httpUrlFor,
                         onEntryClick = { viewModel.enterDirectory(it.name) },
                         onRefresh = viewModel::refreshBrowser,
+                        onPlay = { viewModel.playWithBridge(it.name) },
                         onCopyText = copyText,
                     )
                 }

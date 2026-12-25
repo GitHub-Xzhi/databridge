@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import org.xzhi.databridge.BrowserState
 import org.xzhi.databridge.root.DirEntry
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -39,8 +40,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun BrowserScreen(
     state: BrowserState,
+    httpUrlFor: (fullPath: String) -> String?,
     onEntryClick: (DirEntry) -> Unit,
     onRefresh: () -> Unit,
+    onPlay: (DirEntry) -> Unit,
     onCopyText: (label: String, text: String) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
@@ -89,7 +92,7 @@ fun BrowserScreen(
         }
     }
 
-    // 文件操作面板：本提交先提供复制路径，后续会加入 MX Player 播放等操作。
+    // 文件操作面板：用 HTTP 桥播放、复制地址/路径。
     val file = selectedFile
     OverlayBottomSheet(
         show = file != null,
@@ -98,6 +101,7 @@ fun BrowserScreen(
     ) {
         if (file != null) {
             val fullPath = "${state.path}/${file.name}"
+            val url = httpUrlFor(fullPath)
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -106,6 +110,28 @@ fun BrowserScreen(
                     text = fullPath,
                     fontSize = 13.sp,
                     color = colors.onSurfaceVariantSummary,
+                )
+                if (url != null) {
+                    Text(
+                        text = url,
+                        fontSize = 12.sp,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                }
+                TextButton(
+                    text = "用 MX Player 播放（HTTP 桥）",
+                    onClick = {
+                        selectedFile = null
+                        onPlay(file)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+                TextButton(
+                    text = if (url != null) "复制 HTTP 地址" else "复制 HTTP 地址（服务未运行）",
+                    onClick = { onCopyText("HTTP 地址", url.orEmpty()) },
+                    enabled = url != null,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 TextButton(
                     text = "复制路径",

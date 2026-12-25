@@ -1,6 +1,7 @@
 package org.xzhi.databridge
 
 import android.app.Application
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,11 +10,15 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.xzhi.databridge.bridge.BridgeManager
 import org.xzhi.databridge.bridge.BridgeState
 import org.xzhi.databridge.bridge.BridgeUrl
+import org.xzhi.databridge.data.BridgePrefs
+import org.xzhi.databridge.mx.MxPlayer
 import org.xzhi.databridge.root.DirEntry
 import org.xzhi.databridge.root.RootShell
 import org.xzhi.databridge.service.BridgeService
@@ -47,6 +52,8 @@ data class BrowserState(
  * 主界面 ViewModel：持有 root 状态、HTTP 桥状态与一次性提示消息。
  */
 class MainViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val prefs = BridgePrefs(app)
 
     /** HTTP 桥运行状态（直接暴露 BridgeManager 的 StateFlow）。 */
     val bridgeState: StateFlow<BridgeState> = BridgeManager.state
@@ -133,5 +140,46 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 刷新当前目录。 */
     fun refreshBrowser() {
         browse(browser.path)
+    }
+
+    // ---------- HTTP 桥播放 ----------
+
+    /**
+     * 浏览器里某个文件的完整路径拼出的 HTTP 桥地址；
+     * 服务未运行时返回 null（此时地址没有意义）。
+     */
+    fun httpUrlFor(fileName: String): String? {
+        val state = bridgeState.value
+        if (!state.running || state.port <= 0) return null
+        return BridgeUrl.fileUrl(state.port, prefs.token, "${browser.path}/$fileName")
+    }
+
+    /**
+     * 用 HTTP 桥 + MX Player 播放浏览器里的文件：
+     * 服务没启动会先启动并等待就绪，再拼出带令牌的本机地址交给 MX Player。
+     */
+    fun playWithBridge(fileName: String) {
+        viewModelScope.launch {
+            if (MxPlayer.findInstalled(getApplication()) == null) {
+                postMessage("未安装 MX Player")
+                return@launch
+            }
+            if (!bridgeState.value.running) {
+                postMessage("正在启动本地服务…")
+                startBridge()
+                withTimeoutOrNull(30_000L) {
+                    bridgeState.first { it.running || it.error != null }
+                }
+            }
+            val state = bridgeState.value
+            if (!state.running) {
+                postMessage(state.error?.let { "启动本地服务失败：$it" } ?: "启动本地服务超时，请回首页查看状态")
+                return@launch
+            }
+            val url = BridgeUrl.fileUrl(state.port, prefs.token, "${browser.path}/$fileName")
+            if (!MxPlayer.play(getApplication(), Uri.parse(url), fileName)) {
+                postMessage("无法拉起 MX Player")
+            }
+        }
     }
 }
