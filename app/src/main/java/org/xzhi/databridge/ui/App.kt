@@ -261,6 +261,9 @@ private fun AppScaffold(viewModel: MainViewModel) {
                         onHistoryAliasChange = viewModel::setHistoryAlias,
                         onDeleteHistory = viewModel::removeHistory,
                         onClearHistory = viewModel::clearHistory,
+                        onOpenHistoryDir = { path ->
+                            if (viewModel.openHistoryDirectory(path)) tab = TAB_BROWSER
+                        },
                     )
 
                     tab == TAB_BROWSER -> BrowserScreen(

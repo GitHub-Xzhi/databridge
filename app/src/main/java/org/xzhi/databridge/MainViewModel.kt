@@ -142,6 +142,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 读取指定目录内容（通过 root 的 ls，不受 FUSE 限制）。 */
     fun browse(path: String) {
+        // 显式打开目录后，切换回浏览页时不再重复触发首次加载。
+        browserLoaded = true
         browser = browser.copy(path = path, loading = true, error = null)
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { RootShell.listDir(path) }
@@ -184,6 +186,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         browse(path)
+    }
+
+    /**
+     * 跳转到历史播放文件所在的目录（通过 [browse] 加载，由界面切到浏览页）。
+     * @return 路径有效并已发起加载时返回 true。
+     */
+    fun openHistoryDirectory(publicPath: String): Boolean {
+        val dir = publicPath.substringBeforeLast('/', "")
+        if (dir.isEmpty()) return false
+        browse(dir)
+        return true
     }
 
     // ---------- HTTP 桥播放 ----------

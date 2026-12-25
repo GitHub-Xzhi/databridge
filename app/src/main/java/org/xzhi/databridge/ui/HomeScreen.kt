@@ -47,6 +47,7 @@ import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.ExpandLess
 import top.yukonga.miuix.kmp.icon.extended.ExpandMore
+import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
@@ -84,6 +85,7 @@ fun HomeScreen(
     onHistoryAliasChange: (String, String) -> Unit,
     onDeleteHistory: (String) -> Unit,
     onClearHistory: () -> Unit,
+    onOpenHistoryDir: (String) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     // 正在编辑别名的历史条目路径；为 null 表示弹窗关闭。
@@ -220,6 +222,12 @@ fun HomeScreen(
                                     },
                                     onClick = { onPlayHistory(entry.path) },
                                     endActions = {
+                                        HistoryActionIcon(
+                                            icon = MiuixIcons.Folder,
+                                            description = "跳转到目录",
+                                            onClick = { onOpenHistoryDir(entry.path) },
+                                        )
+                                        Spacer(Modifier.width(6.dp))
                                         HistoryActionIcon(
                                             icon = MiuixIcons.Edit,
                                             description = if (entry.alias.isBlank()) "设置别名" else "编辑别名",
