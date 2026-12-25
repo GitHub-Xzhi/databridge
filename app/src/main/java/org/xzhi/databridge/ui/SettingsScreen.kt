@@ -27,6 +27,7 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -42,6 +43,7 @@ fun SettingsScreen(
     onAutoStartChange: (Boolean) -> Unit,
     onRegenerateToken: () -> Unit,
     onCopyToken: () -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     // 输入框内容跟随已保存的端口同步（保存后或从别处修改后都会刷新）。
@@ -147,6 +149,19 @@ fun SettingsScreen(
                             colors = ButtonDefaults.textButtonColorsPrimary(),
                         )
                     }
+                }
+            }
+        }
+
+        item(key = "other") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SmallTitle("其他")
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    ArrowPreference(
+                        title = "关于",
+                        summary = "作者、版本、源代码与开源协议",
+                        onClick = onOpenAbout,
+                    )
                 }
             }
         }

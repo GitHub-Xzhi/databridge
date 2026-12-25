@@ -1,10 +1,13 @@
 package org.xzhi.databridge.ui
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -73,6 +77,8 @@ private fun AppScaffold(viewModel: MainViewModel) {
     val bridgeState by viewModel.bridgeState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
+    // 关于页是压栈在设置页之上的二级页面。
+    var showAbout by rememberSaveable { mutableStateOf(false) }
 
     // Android 13+ 需要运行时申请通知权限，前台服务的常驻通知才会显示。
     val notificationLauncher = rememberLauncherForActivityResult(
@@ -97,7 +103,8 @@ private fun AppScaffold(viewModel: MainViewModel) {
     }
 
     val browser = viewModel.browser
-    BackHandler(enabled = tab == TAB_BROWSER && browser.canGoUp) {
+    BackHandler(enabled = showAbout) { showAbout = false }
+    BackHandler(enabled = !showAbout && tab == TAB_BROWSER && browser.canGoUp) {
         viewModel.browserGoUp()
     }
 
@@ -105,6 +112,14 @@ private fun AppScaffold(viewModel: MainViewModel) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
         viewModel.postMessage("已复制")
+    }
+
+    val openUrl: (String) -> Unit = { url ->
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: ActivityNotFoundException) {
+            viewModel.postMessage("未找到可打开链接的浏览器")
+        }
     }
 
     Scaffold(
@@ -117,32 +132,45 @@ private fun AppScaffold(viewModel: MainViewModel) {
             )
         },
         topBar = {
-            SmallTopAppBar(
-                title = when (tab) {
-                    TAB_HOME -> "数据桥"
-                    TAB_BROWSER -> browser.title
-                    else -> "设置"
-                },
-                subtitle = if (tab == TAB_BROWSER) browser.path else "",
-                navigationIcon = {
-                    if (tab == TAB_BROWSER && browser.canGoUp) {
+            if (showAbout) {
+                SmallTopAppBar(
+                    title = "关于",
+                    navigationIcon = {
                         TopBarIcon(
                             icon = MiuixIcons.ChevronBackward,
-                            description = "返回上一级",
-                            onClick = viewModel::browserGoUp,
+                            description = "返回设置",
+                            onClick = { showAbout = false },
                         )
-                    }
-                },
-                actions = {
-                    if (tab == TAB_BROWSER) {
-                        TopBarIcon(
-                            icon = MiuixIcons.Refresh,
-                            description = "刷新目录",
-                            onClick = viewModel::refreshBrowser,
-                        )
-                    }
-                },
-            )
+                    },
+                )
+            } else {
+                SmallTopAppBar(
+                    title = when (tab) {
+                        TAB_HOME -> "数据桥"
+                        TAB_BROWSER -> browser.title
+                        else -> "设置"
+                    },
+                    subtitle = if (tab == TAB_BROWSER) browser.path else "",
+                    navigationIcon = {
+                        if (tab == TAB_BROWSER && browser.canGoUp) {
+                            TopBarIcon(
+                                icon = MiuixIcons.ChevronBackward,
+                                description = "返回上一级",
+                                onClick = viewModel::browserGoUp,
+                            )
+                        }
+                    },
+                    actions = {
+                        if (tab == TAB_BROWSER) {
+                            TopBarIcon(
+                                icon = MiuixIcons.Refresh,
+                                description = "刷新目录",
+                                onClick = viewModel::refreshBrowser,
+                            )
+                        }
+                    },
+                )
+            }
         },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
@@ -152,7 +180,9 @@ private fun AppScaffold(viewModel: MainViewModel) {
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding),
             ) {
-                when {
+                if (showAbout) {
+                    AboutScreen(onOpenUrl = openUrl)
+                } else when {
                     tab == TAB_HOME -> HomeScreen(
                         state = bridgeState,
                         rootStatus = viewModel.rootStatus,
@@ -180,34 +210,37 @@ private fun AppScaffold(viewModel: MainViewModel) {
                         onAutoStartChange = viewModel::setAutoStartOnBoot,
                         onRegenerateToken = viewModel::regenerateToken,
                         onCopyToken = { copyText("访问令牌", viewModel.settings.token) },
+                        onOpenAbout = { showAbout = true },
                     )
                 }
             }
 
-            // 悬浮底部导航，不占用页面布局空间，内容可以延伸到胶囊后方。
-            FloatingNavigationBar(
-                modifier = Modifier.align(Alignment.BottomCenter),
-                color = colors.surfaceContainer.copy(alpha = 0.86f),
-                showDivider = true,
-            ) {
-                FloatingNavigationBarItem(
-                    selected = tab == TAB_HOME,
-                    onClick = { tab = TAB_HOME },
-                    icon = MiuixIcons.Home,
-                    label = "首页",
-                )
-                FloatingNavigationBarItem(
-                    selected = tab == TAB_BROWSER,
-                    onClick = { tab = TAB_BROWSER },
-                    icon = MiuixIcons.Folder,
-                    label = "浏览",
-                )
-                FloatingNavigationBarItem(
-                    selected = tab == TAB_SETTINGS,
-                    onClick = { tab = TAB_SETTINGS },
-                    icon = MiuixIcons.Settings,
-                    label = "设置",
-                )
+            // 悬浮底部导航，不占用页面布局空间，内容可以延伸到胶囊后方；关于页不显示。
+            if (!showAbout) {
+                FloatingNavigationBar(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    color = colors.surfaceContainer.copy(alpha = 0.86f),
+                    showDivider = true,
+                ) {
+                    FloatingNavigationBarItem(
+                        selected = tab == TAB_HOME,
+                        onClick = { tab = TAB_HOME },
+                        icon = MiuixIcons.Home,
+                        label = "首页",
+                    )
+                    FloatingNavigationBarItem(
+                        selected = tab == TAB_BROWSER,
+                        onClick = { tab = TAB_BROWSER },
+                        icon = MiuixIcons.Folder,
+                        label = "浏览",
+                    )
+                    FloatingNavigationBarItem(
+                        selected = tab == TAB_SETTINGS,
+                        onClick = { tab = TAB_SETTINGS },
+                        icon = MiuixIcons.Settings,
+                        label = "设置",
+                    )
+                }
             }
         }
     }
