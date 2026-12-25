@@ -14,6 +14,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,10 +35,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.xzhi.databridge.MainViewModel
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Icon
@@ -45,12 +49,16 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
 import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Settings
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
@@ -82,6 +90,8 @@ private fun AppScaffold(viewModel: MainViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
     // 关于页是压栈在设置页之上的二级页面。
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    // 首页右上角提示图标打开的「说明」弹窗。
+    var showNotes by rememberSaveable { mutableStateOf(false) }
 
     // Android 13+ 需要运行时申请通知权限，前台服务的常驻通知才会显示。
     val notificationLauncher = rememberLauncherForActivityResult(
@@ -160,8 +170,14 @@ private fun AppScaffold(viewModel: MainViewModel) {
                         }
                     },
                     actions = {
-                        if (tab == TAB_BROWSER) {
-                            TopBarIcon(
+                        when (tab) {
+                            TAB_HOME -> TopBarIcon(
+                                icon = MiuixIcons.Info,
+                                description = "说明",
+                                onClick = { showNotes = true },
+                            )
+
+                            TAB_BROWSER -> TopBarIcon(
                                 icon = MiuixIcons.Refresh,
                                 description = "刷新目录",
                                 onClick = viewModel::refreshBrowser,
@@ -269,6 +285,28 @@ private fun AppScaffold(viewModel: MainViewModel) {
                     }
                 }
             }
+        }
+    }
+
+    if (showNotes) {
+        OverlayDialog(
+            show = true,
+            title = "说明",
+            onDismissRequest = { showNotes = false },
+        ) {
+            Text(
+                text = HOME_NOTES_TEXT,
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
+                color = colors.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(10.dp))
+            TextButton(
+                text = "知道了",
+                onClick = { showNotes = false },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
         }
     }
 

@@ -33,6 +33,11 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
+/** 首页「说明」弹窗里的说明文案。 */
+const val HOME_NOTES_TEXT = "• 服务只监听本机回环地址 127.0.0.1，不对外网开放。\n" +
+    "• 每个地址都带有随机访问令牌，其他 App 不知道令牌就无法读取。\n" +
+    "• 默认只允许访问 Android/data，可在设置里放开到整个内部存储。"
+
 /** 服务状态圆点颜色。 */
 private val ColorRunning = Color(0xFF2BAE66)
 private val ColorStarting = Color(0xFFE3A008)
@@ -136,23 +141,6 @@ fun HomeScreen(
                     StepRow(2, "到「浏览」里进入 Android/data，点开存放视频的目录。")
                     StepRow(3, "点击 .m3u8 或视频文件，选择「用 MX Player 播放（HTTP 桥）」。")
                     StepRow(4, "也可以选「准备播放副本」：把分片硬链接到 Download/数据桥，让 MX Player 可以直接按文件路径打开。")
-                }
-            }
-        }
-
-        item(key = "notes") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SmallTitle("说明")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "• 服务只监听本机回环地址 127.0.0.1，不对外网开放。\n" +
-                            "• 每个地址都带有随机访问令牌，其他 App 不知道令牌就无法读取。\n" +
-                            "• 默认只允许访问 Android/data，可在设置里放开到整个内部存储。",
-                        fontSize = 14.sp,
-                        color = colors.onSurfaceVariantSummary,
-                        lineHeight = 21.sp,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    )
                 }
             }
         }
