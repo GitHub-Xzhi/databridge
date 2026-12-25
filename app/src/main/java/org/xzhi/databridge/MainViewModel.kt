@@ -164,13 +164,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- HTTP 桥播放 ----------
 
     /**
-     * 浏览器里某个文件的完整路径拼出的 HTTP 桥地址；
+     * 把浏览器里某个文件的公开完整路径（以 /storage/emulated/0 开头）拼成 HTTP 桥地址；
      * 服务未运行时返回 null（此时地址没有意义）。
      */
-    fun httpUrlFor(fileName: String): String? {
+    fun httpUrlFor(publicPath: String): String? {
         val state = bridgeState.value
         if (!state.running || state.port <= 0) return null
-        return BridgeUrl.fileUrl(state.port, prefs.token, "${browser.path}/$fileName")
+        return BridgeUrl.fileUrl(state.port, prefs.token, publicPath)
     }
 
     /**
