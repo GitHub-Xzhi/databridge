@@ -92,7 +92,12 @@ object BridgeManager {
             "-allow", RootShell.quote(allow),
         )
         // 守护进程模式：由 Go 服务的 -daemon 看护 HTTP 子进程，App 退出后仍保持运行并自动重启。
-        if (prefs.daemonEnabled) args += "-daemon"
+        // 非守护模式：把 App 的 PID 交给服务，App 进程退出后服务自行停止，不留孤儿进程。
+        if (prefs.daemonEnabled) {
+            args += "-daemon"
+        } else {
+            args += listOf("-parent", android.os.Process.myPid().toString())
+        }
         val command = "exec " + args.joinToString(" ")
 
         val stderr = StringBuilder()
