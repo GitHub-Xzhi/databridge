@@ -314,82 +314,83 @@ private fun AppScaffold(viewModel: MainViewModel) {
                     }
                 }
             }
-        }
-    }
-
-    if (showNotes) {
-        OverlayDialog(
-            show = true,
-            title = "说明",
-            onDismissRequest = { showNotes = false },
-        ) {
-            Text(
-                text = HOME_NOTES_TEXT,
-                fontSize = 14.sp,
-                lineHeight = 21.sp,
-                color = colors.onSurfaceVariantSummary,
-            )
-            Spacer(Modifier.height(10.dp))
-            TextButton(
-                text = "知道了",
-                onClick = { showNotes = false },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
-    }
-
-    if (showPathDialog) {
-        var pathInput by remember { mutableStateOf(viewModel.browser.path) }
-        OverlayDialog(
-            show = true,
-            title = "打开目录",
-            onDismissRequest = { showPathDialog = false },
-        ) {
-            Text(
-                text = "输入完整目录路径，例如 /storage/emulated/0/Android/data/...",
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                color = colors.onSurfaceVariantSummary,
-            )
-            Spacer(Modifier.height(8.dp))
-            TextField(
-                value = pathInput,
-                onValueChange = { pathInput = it },
-                label = "完整路径",
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TextButton(
-                    text = "取消",
-                    onClick = { showPathDialog = false },
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = "确定",
-                    onClick = {
-                        showPathDialog = false
-                        viewModel.openPath(pathInput)
-                    },
-                    enabled = pathInput.isNotBlank(),
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
+            // 弹窗必须挂在 Scaffold 的内容作用域里，才能挂到它的 DialogStates 宿主上显示；
+            // 放在 Scaffold 外面时 OverlayDialog 只会写进无人渲染的默认状态列表，界面毫无反应。
+            if (showNotes) {
+                OverlayDialog(
+                    show = true,
+                    title = "说明",
+                    onDismissRequest = { showNotes = false },
+                ) {
+                    Text(
+                        text = HOME_NOTES_TEXT,
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    TextButton(
+                        text = "知道了",
+                        onClick = { showNotes = false },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
             }
+
+            if (showPathDialog) {
+                var pathInput by remember { mutableStateOf(viewModel.browser.path) }
+                OverlayDialog(
+                    show = true,
+                    title = "打开目录",
+                    onDismissRequest = { showPathDialog = false },
+                ) {
+                    Text(
+                        text = "输入完整目录路径，例如 /storage/emulated/0/Android/data/...",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    TextField(
+                        value = pathInput,
+                        onValueChange = { pathInput = it },
+                        label = "完整路径",
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TextButton(
+                            text = "取消",
+                            onClick = { showPathDialog = false },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = "确定",
+                            onClick = {
+                                showPathDialog = false
+                                viewModel.openPath(pathInput)
+                            },
+                            enabled = pathInput.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                        )
+                    }
+                }
+            }
+
+            // 准备器的进行中 / 完成 / 失败弹窗。
+            PrepDialogs(
+                prep = viewModel.prep,
+                onDismiss = viewModel::dismissPrep,
+                onPlay = viewModel::playPrepared,
+            )
         }
     }
-
-    // 准备器的进行中 / 完成 / 失败弹窗。
-    PrepDialogs(
-        prep = viewModel.prep,
-        onDismiss = viewModel::dismissPrep,
-        onPlay = viewModel::playPrepared,
-    )
 }
 
 /** 顶栏的小圆角图标按钮。 */
