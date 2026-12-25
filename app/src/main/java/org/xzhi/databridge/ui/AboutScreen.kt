@@ -71,7 +71,7 @@ fun AboutScreen(onOpenUrl: (String) -> Unit) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 10.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -109,6 +109,7 @@ fun AboutScreen(onOpenUrl: (String) -> Unit) {
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     color = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                 )
             }
         }

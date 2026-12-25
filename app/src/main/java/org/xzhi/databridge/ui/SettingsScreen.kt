@@ -66,7 +66,7 @@ fun SettingsScreen(
                             fontSize = 13.sp,
                             color = colors.primary,
                             lineHeight = 19.sp,
-                            modifier = Modifier.padding(bottom = 6.dp),
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
                         )
                     }
                     BasicComponent(

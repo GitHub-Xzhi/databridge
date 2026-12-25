@@ -62,7 +62,7 @@ fun HomeScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         StatusDot(state)
@@ -151,6 +151,7 @@ fun HomeScreen(
                         fontSize = 14.sp,
                         color = colors.onSurfaceVariantSummary,
                         lineHeight = 21.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }
             }
@@ -212,7 +213,7 @@ private fun StepRow(index: Int, text: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
         Box(
             modifier = Modifier
