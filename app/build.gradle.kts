@@ -14,7 +14,7 @@ val signingProperties = Properties().apply {
 }
 
 // 版本名：主版本.年份.月日，例如 1.26.1225 = 1.x，2026 年 12 月 25 日。
-val appVersionName = "1.26.1225"
+val appVersionName = "1.26.1226"
 
 /**
  * 版本号由版本名自动派生：major * 1_000_000 + YY * 10_000 + MMDD。

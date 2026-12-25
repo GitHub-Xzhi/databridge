@@ -48,7 +48,7 @@ versionCode 自动派生：`major * 1_000_000 + YY * 10_000 + MMDD`（`1.26.1225
 | `keystore/` | 发布签名配置与密钥（不进 git） |
 | `README.md` / `AGENTS.md` | 本索引 / 给其他 agent 的工程说明 |
 
-**主要交付物：`dist/数据桥-1.26.1225.apk`**（release 签名）。
+**主要交付物：`dist/数据桥-1.26.1226.apk`**（release 签名）。
 
 ## 构建
 
