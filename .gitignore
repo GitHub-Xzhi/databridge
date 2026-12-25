@@ -1,0 +1,31 @@
+# Gradle / build outputs
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.hprof
+
+# 本地环境配置与签名密钥
+local.properties
+keystore/
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# 构建产物（APK 由发布流程产出到 dist/，不进版本库）
+dist/*.apk
+server/bin/
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+*.swp
+
+# Logs / temporary files
+*.log
+.tmp/
