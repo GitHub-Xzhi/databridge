@@ -85,12 +85,15 @@ object BridgeManager {
         val allow = if (prefs.allowAllStorage) BridgeUrl.PUBLIC_ROOT else BridgeUrl.ANDROID_DATA_ROOT
 
         // root 直接读 /data/media/0，不受 Android 11+ 对 Android/data 的 FUSE 限制。
-        val command = "exec " + listOf(
+        val args = mutableListOf(
             RootShell.quote(binary.absolutePath),
             "-addr", RootShell.quote("127.0.0.1:$port"),
             "-token", RootShell.quote(token),
             "-allow", RootShell.quote(allow),
-        ).joinToString(" ")
+        )
+        // 守护进程模式：由 Go 服务的 -daemon 看护 HTTP 子进程，App 退出后仍保持运行并自动重启。
+        if (prefs.daemonEnabled) args += "-daemon"
+        val command = "exec " + args.joinToString(" ")
 
         val stderr = StringBuilder()
         val latch = CountDownLatch(1)
@@ -169,11 +172,12 @@ object BridgeManager {
     fun stop() = synchronized(lock) {
         val proc = process
         val port = _state.value.port.takeIf { it > 0 } ?: activePort
+        val token = activeToken
+        if (port > 0 && token.isNotEmpty()) {
+            // 先让 Go 服务自己优雅退出；守护进程模式下 HTTP 子进程退出后守护进程也会跟着退出。
+            runCatching { postShutdown(port, token) }
+        }
         if (proc != null) {
-            if (port > 0) {
-                // 先让 Go 服务自己优雅退出。
-                runCatching { postShutdown(port) }
-            }
             try {
                 proc.waitFor(STOP_WAIT_MS, TimeUnit.MILLISECONDS)
             } catch (_: InterruptedException) {
@@ -188,11 +192,40 @@ object BridgeManager {
                 }
             }
             if (proc.isAlive) proc.destroyForcibly()
+        } else if (port > 0 && token.isNotEmpty()) {
+            // 服务不是当前进程拉起的（例如退出 App 后由守护进程留在后台）：等端口关闭。
+            val deadline = System.currentTimeMillis() + STOP_WAIT_MS
+            while (System.currentTimeMillis() < deadline && ping(port, token)) {
+                runCatching { Thread.sleep(50) }
+            }
+        }
+        // 兜底：如果还有本服务进程在响应（例如守护进程/子进程没退干净），直接清掉残留进程。
+        if (port > 0 && token.isNotEmpty() && ping(port, token)) {
+            killStaleProcesses()
         }
         process = null
         activeToken = ""
         activePort = 0
         _state.value = BridgeState()
+    }
+
+    /**
+     * 探测并接管已经在后台运行的服务（例如退出 App 后由守护进程保留的实例）。
+     * 这样重新打开 App 时首页能显示「运行中」，也能直接手动停止。
+     */
+    fun recover(context: Context): Boolean = synchronized(lock) {
+        if (process?.isAlive == true || _state.value.running || _state.value.starting) {
+            return _state.value.running
+        }
+        val prefs = BridgePrefs(context.applicationContext)
+        val port = prefs.port
+        if (port !in 1..65535) return false
+        val token = prefs.token
+        if (!ping(port, token)) return false
+        activeToken = token
+        activePort = port
+        _state.value = BridgeState(running = true, port = port)
+        true
     }
 
     /**
@@ -225,8 +258,8 @@ object BridgeManager {
     }
 
     /** 请求 Go 服务的 __shutdown 接口（仅本机回环）。 */
-    private fun postShutdown(port: Int) {
-        val conn = URL("http://127.0.0.1:$port/t/$activeToken/__shutdown")
+    private fun postShutdown(port: Int, token: String) {
+        val conn = URL("http://127.0.0.1:$port/t/$token/__shutdown")
             .openConnection() as HttpURLConnection
         try {
             conn.requestMethod = "POST"
@@ -234,6 +267,23 @@ object BridgeManager {
             conn.readTimeout = 500
             conn.connect()
             conn.responseCode
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** 探测本机 HTTP 服务是否存活（GET /t/<token>/__ping 返回 200）。 */
+    private fun ping(port: Int, token: String): Boolean {
+        val conn = URL("http://127.0.0.1:$port/t/$token/__ping")
+            .openConnection() as HttpURLConnection
+        return try {
+            conn.requestMethod = "GET"
+            conn.connectTimeout = 300
+            conn.readTimeout = 300
+            conn.connect()
+            conn.responseCode == 200
+        } catch (_: Throwable) {
+            false
         } finally {
             conn.disconnect()
         }

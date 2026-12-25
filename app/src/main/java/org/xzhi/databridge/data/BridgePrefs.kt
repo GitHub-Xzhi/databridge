@@ -37,6 +37,11 @@ class BridgePrefs(context: Context) {
         get() = prefs.getBoolean(KEY_AUTO_START, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_START, value).apply()
 
+    /** 是否用守护进程模式运行本地服务（退出或划掉 App 后仍在后台看护并自动重启）。 */
+    var daemonEnabled: Boolean
+        get() = prefs.getBoolean(KEY_DAEMON, true)
+        set(value) = prefs.edit().putBoolean(KEY_DAEMON, value).apply()
+
     /** 用 HTTP 桥播放过的文件完整路径，最新的在前。 */
     var history: List<String>
         get() = prefs.getString(KEY_HISTORY, null)
@@ -67,6 +72,7 @@ class BridgePrefs(context: Context) {
         private const val KEY_TOKEN = "http_token"
         private const val KEY_ALLOW_ALL_STORAGE = "allow_all_storage"
         private const val KEY_AUTO_START = "auto_start_on_boot"
+        private const val KEY_DAEMON = "daemon_enabled"
         private const val KEY_HISTORY = "play_history"
 
         /** 历史播放最多保留的条数。 */

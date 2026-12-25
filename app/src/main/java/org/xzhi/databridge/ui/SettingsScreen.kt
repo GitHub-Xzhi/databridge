@@ -41,6 +41,7 @@ fun SettingsScreen(
     onPortChange: (Int) -> Unit,
     onAllowAllStorageChange: (Boolean) -> Unit,
     onAutoStartChange: (Boolean) -> Unit,
+    onDaemonChange: (Boolean) -> Unit,
     onRegenerateToken: () -> Unit,
     onCopyToken: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -110,6 +111,12 @@ fun SettingsScreen(
                         summary = "开机后自动拉起 HTTP 桥前台服务；部分系统还需要在系统设置里允许本应用「自启动」",
                         checked = settings.autoStartOnBoot,
                         onCheckedChange = onAutoStartChange,
+                    )
+                    SwitchPreference(
+                        title = "后台守护进程",
+                        summary = "开启后由守护进程看护本地服务：退出或划掉 App 后仍可在后台运行，异常退出会自动重启；在 App 里手动停止服务才会结束（重启服务生效）",
+                        checked = settings.daemonEnabled,
+                        onCheckedChange = onDaemonChange,
                     )
                 }
             }

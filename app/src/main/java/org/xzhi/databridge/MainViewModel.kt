@@ -65,6 +65,7 @@ data class SettingsState(
     val token: String,
     val allowAllStorage: Boolean,
     val autoStartOnBoot: Boolean,
+    val daemonEnabled: Boolean,
 )
 
 /**
@@ -96,6 +97,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         checkRoot()
+        // App 被杀死后服务可能仍在后台运行，启动时探测一下并接管状态。
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { BridgeManager.recover(getApplication()) }
+        }
     }
 
     /** 检查/申请 root 权限；首次会弹出系统的 root 授权对话框。 */
@@ -223,6 +228,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             token = prefs.token,
             allowAllStorage = prefs.allowAllStorage,
             autoStartOnBoot = prefs.autoStartOnBoot,
+            daemonEnabled = prefs.daemonEnabled,
         ),
     )
         private set
@@ -245,6 +251,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setAutoStartOnBoot(auto: Boolean) {
         prefs.autoStartOnBoot = auto
         settings = settings.copy(autoStartOnBoot = auto)
+    }
+
+    /** 设置是否开启后台守护进程。 */
+    fun setDaemonEnabled(enabled: Boolean) {
+        prefs.daemonEnabled = enabled
+        settings = settings.copy(daemonEnabled = enabled)
+        notifyRestartIfRunning()
     }
 
     /** 重新生成访问令牌。 */

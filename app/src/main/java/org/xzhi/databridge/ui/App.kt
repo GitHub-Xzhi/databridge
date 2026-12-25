@@ -246,6 +246,7 @@ private fun AppScaffold(viewModel: MainViewModel) {
                         onPortChange = viewModel::setPort,
                         onAllowAllStorageChange = viewModel::setAllowAllStorage,
                         onAutoStartChange = viewModel::setAutoStartOnBoot,
+                        onDaemonChange = viewModel::setDaemonEnabled,
                         onRegenerateToken = viewModel::regenerateToken,
                         onCopyToken = { copyText("访问令牌", viewModel.settings.token) },
                         onOpenAbout = { showAbout = true },
