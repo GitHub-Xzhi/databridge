@@ -383,9 +383,8 @@ private fun AppScaffold(viewModel: MainViewModel) {
                     Spacer(Modifier.height(8.dp))
                     TextField(
                         value = pathInput,
-                        onValueChange = { pathInput = it },
+                        onValueChange = { pathInput = it.replace("\n", "") },
                         label = "完整路径",
-                        singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(10.dp))
