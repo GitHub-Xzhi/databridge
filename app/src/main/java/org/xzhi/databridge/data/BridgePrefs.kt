@@ -2,6 +2,7 @@ package org.xzhi.databridge.data
 
 import android.content.Context
 import java.security.SecureRandom
+import java.util.Base64
 
 /** 首页历史播放条目：文件完整路径 + 可选显示别名。 */
 data class HistoryEntry(val path: String, val alias: String = "") {
@@ -69,17 +70,15 @@ class BridgePrefs(context: Context) {
             return history.map { HistoryEntry(it, aliases[it].orEmpty()) }
         }
 
-    /** 历史播放的显示别名：完整路径 -> 别名。用 "路径\0别名" 存入 StringSet。 */
+    /** 历史播放的显示别名：完整路径 -> 别名。编码成 Base64 后存入 StringSet，避免路径/别名含特殊字符。 */
     private var historyAliases: Map<String, String>
         get() = prefs.getStringSet(KEY_HISTORY_ALIASES, null)
-            ?.mapNotNull { raw ->
-                val sep = raw.indexOf(ALIAS_SEPARATOR)
-                if (sep <= 0 || sep == raw.lastIndex) null
-                else raw.substring(0, sep) to raw.substring(sep + 1)
-            }?.toMap() ?: emptyMap()
+            ?.mapNotNull(::decodeAliasEntry)
+            ?.toMap()
+            ?: emptyMap()
         set(value) {
             val encoded = value.filterValues { it.isNotBlank() }
-                .map { (path, alias) -> "$path$ALIAS_SEPARATOR$alias" }.toSet()
+                .map { (path, alias) -> encodeAliasEntry(path, alias) }.toSet()
             prefs.edit().putStringSet(KEY_HISTORY_ALIASES, encoded).apply()
         }
 
@@ -135,6 +134,27 @@ class BridgePrefs(context: Context) {
         return bytes.joinToString("") { "%02x".format(it) }
     }
 
+    /** 把「路径 -> 别名」编码成一条 URL-safe Base64 字符串（`.` 分隔，不含特殊字符）。 */
+    private fun encodeAliasEntry(path: String, alias: String): String {
+        val encoder = Base64.getUrlEncoder().withoutPadding()
+        return encoder.encodeToString(path.toByteArray(Charsets.UTF_8)) + "." +
+            encoder.encodeToString(alias.toByteArray(Charsets.UTF_8))
+    }
+
+    /** 解码 [encodeAliasEntry] 生成的条目；格式非法时返回 null。 */
+    private fun decodeAliasEntry(raw: String): Pair<String, String>? {
+        val sep = raw.indexOf('.')
+        if (sep <= 0 || sep == raw.lastIndex) return null
+        return try {
+            val decoder = Base64.getUrlDecoder()
+            val path = String(decoder.decode(raw.substring(0, sep)), Charsets.UTF_8)
+            val alias = String(decoder.decode(raw.substring(sep + 1)), Charsets.UTF_8)
+            if (path.isEmpty() || alias.isBlank()) null else path to alias
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
     companion object {
         private const val PREFS_NAME = "databridge"
         private const val KEY_PORT = "http_port"
@@ -145,7 +165,6 @@ class BridgePrefs(context: Context) {
         private const val KEY_BROWSER_PATH = "last_browser_path"
         private const val KEY_HISTORY = "play_history"
         private const val KEY_HISTORY_ALIASES = "history_aliases"
-        private const val ALIAS_SEPARATOR = '\u0000'
 
         /** 历史播放最多保留的条数。 */
         private const val MAX_HISTORY = 30
