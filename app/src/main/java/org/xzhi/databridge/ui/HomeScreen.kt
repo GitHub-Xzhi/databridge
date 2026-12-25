@@ -29,6 +29,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
@@ -46,6 +47,7 @@ fun HomeScreen(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onRequestRoot: () -> Unit,
+    onOpenBrowser: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     LazyColumn(
@@ -149,6 +151,17 @@ fun HomeScreen(
                         lineHeight = 21.sp,
                     )
                 }
+            }
+        }
+
+        if (state.running) {
+            item(key = "browse_shortcut") {
+                TextButton(
+                    text = "去浏览 Android/data →",
+                    onClick = onOpenBrowser,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
             }
         }
     }

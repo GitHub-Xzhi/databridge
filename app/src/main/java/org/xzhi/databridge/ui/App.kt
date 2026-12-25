@@ -1,30 +1,56 @@
 package org.xzhi.databridge.ui
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.xzhi.databridge.MainViewModel
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
+import top.yukonga.miuix.kmp.icon.extended.Folder
+import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
+
+/** 底部导航页签：首页。 */
+private const val TAB_HOME = 0
+
+/** 底部导航页签：浏览。 */
+private const val TAB_BROWSER = 1
 
 /** 数据桥应用根组合：主题 + 壳 + 页面切换。 */
 @Composable
@@ -42,6 +68,7 @@ private fun AppScaffold(viewModel: MainViewModel) {
     val context = LocalContext.current
     val bridgeState by viewModel.bridgeState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var tab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
 
     // Android 13+ 需要运行时申请通知权限，前台服务的常驻通知才会显示。
     val notificationLauncher = rememberLauncherForActivityResult(
@@ -60,24 +87,126 @@ private fun AppScaffold(viewModel: MainViewModel) {
         viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
     }
 
+    // 首次进入浏览页时才加载 Android/data 根目录。
+    LaunchedEffect(tab) {
+        if (tab == TAB_BROWSER) viewModel.ensureBrowserLoaded()
+    }
+
+    val browser = viewModel.browser
+    BackHandler(enabled = tab == TAB_BROWSER && browser.canGoUp) {
+        viewModel.browserGoUp()
+    }
+
+    val copyText: (label: String, text: String) -> Unit = { label, text ->
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+        viewModel.postMessage("已复制")
+    }
+
     Scaffold(
         containerColor = colors.surface,
-        snackbarHost = { SnackbarHost(state = snackbarHostState) },
-        topBar = { SmallTopAppBar(title = "数据桥") },
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding),
-        ) {
-            HomeScreen(
-                state = bridgeState,
-                rootStatus = viewModel.rootStatus,
-                onStart = viewModel::startBridge,
-                onStop = viewModel::stopBridge,
-                onRequestRoot = viewModel::checkRoot,
+        snackbarHost = {
+            // 悬浮导航栏会盖住底部内容，Snackbar 上移避免被挡住。
+            SnackbarHost(
+                state = snackbarHostState,
+                modifier = Modifier.padding(bottom = 84.dp),
             )
+        },
+        topBar = {
+            SmallTopAppBar(
+                title = when (tab) {
+                    TAB_HOME -> "数据桥"
+                    else -> browser.title
+                },
+                subtitle = if (tab == TAB_BROWSER) browser.path else "",
+                navigationIcon = {
+                    if (tab == TAB_BROWSER && browser.canGoUp) {
+                        TopBarIcon(
+                            icon = MiuixIcons.ChevronBackward,
+                            description = "返回上一级",
+                            onClick = viewModel::browserGoUp,
+                        )
+                    }
+                },
+                actions = {
+                    if (tab == TAB_BROWSER) {
+                        TopBarIcon(
+                            icon = MiuixIcons.Refresh,
+                            description = "刷新目录",
+                            onClick = viewModel::refreshBrowser,
+                        )
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding),
+            ) {
+                if (tab == TAB_HOME) {
+                    HomeScreen(
+                        state = bridgeState,
+                        rootStatus = viewModel.rootStatus,
+                        onStart = viewModel::startBridge,
+                        onStop = viewModel::stopBridge,
+                        onRequestRoot = viewModel::checkRoot,
+                        onOpenBrowser = { tab = TAB_BROWSER },
+                    )
+                } else {
+                    BrowserScreen(
+                        state = browser,
+                        onEntryClick = { viewModel.enterDirectory(it.name) },
+                        onRefresh = viewModel::refreshBrowser,
+                        onCopyText = copyText,
+                    )
+                }
+            }
+
+            // 悬浮底部导航，不占用页面布局空间，内容可以延伸到胶囊后方。
+            FloatingNavigationBar(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                color = colors.surfaceContainer.copy(alpha = 0.86f),
+                showDivider = true,
+            ) {
+                FloatingNavigationBarItem(
+                    selected = tab == TAB_HOME,
+                    onClick = { tab = TAB_HOME },
+                    icon = MiuixIcons.Home,
+                    label = "首页",
+                )
+                FloatingNavigationBarItem(
+                    selected = tab == TAB_BROWSER,
+                    onClick = { tab = TAB_BROWSER },
+                    icon = MiuixIcons.Folder,
+                    label = "浏览",
+                )
+            }
         }
+    }
+}
+
+/** 顶栏的小圆角图标按钮。 */
+@Composable
+private fun TopBarIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    IconButton(
+        onClick = onClick,
+        backgroundColor = colors.surfaceContainerHigh,
+        minWidth = 36.dp,
+        minHeight = 36.dp,
+        modifier = Modifier
+            .padding(end = 10.dp)
+            .size(36.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            modifier = Modifier.size(18.dp),
+            tint = colors.onSurface,
+        )
     }
 }
