@@ -133,7 +133,7 @@ fun HomeScreen(
                 SmallTitle("怎么用")
                 Card(modifier = Modifier.fillMaxWidth()) {
                     StepRow(1, "授予 root 权限并启动上面的服务（首次启动会弹出 root 授权）。")
-                    StepRow(2, "到「浏览」里进入 Android/data，点开存放视频的目录（例如 cc.vod.mov 等）。")
+                    StepRow(2, "到「浏览」里进入 Android/data，点开存放视频的目录。")
                     StepRow(3, "点击 .m3u8 或视频文件，选择「用 MX Player 播放（HTTP 桥）」。")
                     StepRow(4, "也可以选「准备播放副本」：把分片硬链接到 Download/数据桥，让 MX Player 可以直接按文件路径打开。")
                 }
