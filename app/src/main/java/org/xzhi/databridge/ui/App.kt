@@ -25,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -125,11 +124,7 @@ private fun AppScaffold(viewModel: MainViewModel) {
     Scaffold(
         containerColor = colors.surface,
         snackbarHost = {
-            // 悬浮导航栏会盖住底部内容，Snackbar 上移避免被挡住。
-            SnackbarHost(
-                state = snackbarHostState,
-                modifier = Modifier.padding(bottom = 84.dp),
-            )
+            SnackbarHost(state = snackbarHostState)
         },
         topBar = {
             if (showAbout) {
@@ -172,6 +167,35 @@ private fun AppScaffold(viewModel: MainViewModel) {
                 )
             }
         },
+        bottomBar = {
+            // 放在 Scaffold 的 bottomBar 槽位才会被贴到底部并计入内容内边距；
+            // 关于页是二级页面，不显示导航栏。
+            if (!showAbout) {
+                FloatingNavigationBar(
+                    color = colors.surfaceContainer.copy(alpha = 0.86f),
+                    showDivider = true,
+                ) {
+                    FloatingNavigationBarItem(
+                        selected = tab == TAB_HOME,
+                        onClick = { tab = TAB_HOME },
+                        icon = MiuixIcons.Home,
+                        label = "首页",
+                    )
+                    FloatingNavigationBarItem(
+                        selected = tab == TAB_BROWSER,
+                        onClick = { tab = TAB_BROWSER },
+                        icon = MiuixIcons.Folder,
+                        label = "浏览",
+                    )
+                    FloatingNavigationBarItem(
+                        selected = tab == TAB_SETTINGS,
+                        onClick = { tab = TAB_SETTINGS },
+                        icon = MiuixIcons.Settings,
+                        label = "设置",
+                    )
+                }
+            }
+        },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -211,34 +235,6 @@ private fun AppScaffold(viewModel: MainViewModel) {
                         onRegenerateToken = viewModel::regenerateToken,
                         onCopyToken = { copyText("访问令牌", viewModel.settings.token) },
                         onOpenAbout = { showAbout = true },
-                    )
-                }
-            }
-
-            // 悬浮底部导航，不占用页面布局空间，内容可以延伸到胶囊后方；关于页不显示。
-            if (!showAbout) {
-                FloatingNavigationBar(
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                    color = colors.surfaceContainer.copy(alpha = 0.86f),
-                    showDivider = true,
-                ) {
-                    FloatingNavigationBarItem(
-                        selected = tab == TAB_HOME,
-                        onClick = { tab = TAB_HOME },
-                        icon = MiuixIcons.Home,
-                        label = "首页",
-                    )
-                    FloatingNavigationBarItem(
-                        selected = tab == TAB_BROWSER,
-                        onClick = { tab = TAB_BROWSER },
-                        icon = MiuixIcons.Folder,
-                        label = "浏览",
-                    )
-                    FloatingNavigationBarItem(
-                        selected = tab == TAB_SETTINGS,
-                        onClick = { tab = TAB_SETTINGS },
-                        icon = MiuixIcons.Settings,
-                        label = "设置",
                     )
                 }
             }
