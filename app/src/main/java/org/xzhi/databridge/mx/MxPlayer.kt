@@ -46,20 +46,25 @@ object MxPlayer {
 
     /**
      * 让已安装的 MX Player 打开一个 URI（http:// 或 file://）。
+     * 先用按扩展名猜的 MIME，若 MX Player 没有匹配的入口再退回 video 通配 MIME。
      * @return 是否成功拉起
      */
     fun play(context: Context, uri: Uri, fileName: String): Boolean {
         val pkg = findInstalled(context) ?: return false
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setPackage(pkg)
-            setDataAndType(uri, mimeType(fileName))
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val mimes = listOf(mimeType(fileName), "video/*").distinct()
+        for (mime in mimes) {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setPackage(pkg)
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            try {
+                context.startActivity(intent)
+                return true
+            } catch (_: ActivityNotFoundException) {
+                // 换下一个 MIME 再试
+            }
         }
-        return try {
-            context.startActivity(intent)
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        }
+        return false
     }
 }
