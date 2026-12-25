@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -167,35 +169,6 @@ private fun AppScaffold(viewModel: MainViewModel) {
                 )
             }
         },
-        bottomBar = {
-            // 放在 Scaffold 的 bottomBar 槽位才会被贴到底部并计入内容内边距；
-            // 关于页是二级页面，不显示导航栏。
-            if (!showAbout) {
-                FloatingNavigationBar(
-                    color = colors.surfaceContainer.copy(alpha = 0.86f),
-                    showDivider = true,
-                ) {
-                    FloatingNavigationBarItem(
-                        selected = tab == TAB_HOME,
-                        onClick = { tab = TAB_HOME },
-                        icon = MiuixIcons.Home,
-                        label = "首页",
-                    )
-                    FloatingNavigationBarItem(
-                        selected = tab == TAB_BROWSER,
-                        onClick = { tab = TAB_BROWSER },
-                        icon = MiuixIcons.Folder,
-                        label = "浏览",
-                    )
-                    FloatingNavigationBarItem(
-                        selected = tab == TAB_SETTINGS,
-                        onClick = { tab = TAB_SETTINGS },
-                        icon = MiuixIcons.Settings,
-                        label = "设置",
-                    )
-                }
-            }
-        },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -236,6 +209,41 @@ private fun AppScaffold(viewModel: MainViewModel) {
                         onCopyToken = { copyText("访问令牌", viewModel.settings.token) },
                         onOpenAbout = { showAbout = true },
                     )
+                }
+            }
+            // 悬浮导航栏叠在内容之上，周边不铺底色，页面内容从胶囊四周透出；
+            // FloatingNavigationBar 的 modifier 会落到内层 Row 上，所以外面再包一层 Box 负责贴底居中。
+            // 关于页是二级页面，不显示导航栏。
+            if (!showAbout) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    FloatingNavigationBar(
+                        color = colors.surfaceContainer.copy(alpha = 0.86f),
+                        showDivider = true,
+                    ) {
+                        FloatingNavigationBarItem(
+                            selected = tab == TAB_HOME,
+                            onClick = { tab = TAB_HOME },
+                            icon = MiuixIcons.Home,
+                            label = "首页",
+                        )
+                        FloatingNavigationBarItem(
+                            selected = tab == TAB_BROWSER,
+                            onClick = { tab = TAB_BROWSER },
+                            icon = MiuixIcons.Folder,
+                            label = "浏览",
+                        )
+                        FloatingNavigationBarItem(
+                            selected = tab == TAB_SETTINGS,
+                            onClick = { tab = TAB_SETTINGS },
+                            icon = MiuixIcons.Settings,
+                            label = "设置",
+                        )
+                    }
                 }
             }
         }
