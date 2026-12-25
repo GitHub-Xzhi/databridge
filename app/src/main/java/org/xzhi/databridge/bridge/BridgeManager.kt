@@ -196,19 +196,22 @@ object BridgeManager {
     }
 
     /**
-     * 杀掉残留的旧 DataBridge 服务进程（通过 root 的 ps 找出命令行含本服务二进制名的进程）。
-     * 只按二进制名匹配，覆盖覆盖安装后旧安装目录仍然存活的情况。
+     * 杀掉残留的旧 DataBridge 服务进程。
+     * 直接遍历 /proc/<pid> 的 cmdline / comm 找本服务二进制，不依赖各机型 toybox ps 的
+     * 参数支持；覆盖安装后旧安装目录下的进程仍在运行的情况。
      */
     private fun killStaleProcesses() {
-        val lines = RootShell.run("ps -A -o PID,ARGS") ?: return
-        val pids = lines.mapNotNull { line ->
-            val pid = line.trim().substringBefore(' ').toIntOrNull() ?: return@mapNotNull null
-            pid.takeIf { line.contains(NATIVE_NAME) }
-        }
-        if (pids.isEmpty()) return
-        RootShell.run("kill -9 " + pids.joinToString(" "))
+        val script = """
+            for d in /proc/[0-9]*; do
+                [ "${'$'}{d##*/}" = "${'$'}${'$'}" ] && continue
+                if grep -qF "$NATIVE_NAME" "${'$'}d/cmdline" 2>/dev/null || grep -qF "libdatabridge" "${'$'}d/comm" 2>/dev/null; then
+                    kill -9 "${'$'}{d##*/}" 2>/dev/null
+                fi
+            done
+        """.trimIndent()
+        RootShell.runScript(script)
         // 给内核一点时间回收监听套接字，避免紧接着的新进程绑定失败。
-        runCatching { Thread.sleep(100) }
+        runCatching { Thread.sleep(150) }
     }
 
     /** 把 Go 服务的启动错误转成更容易理解的提示；识别不了就原样展示。 */
