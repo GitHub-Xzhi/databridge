@@ -176,7 +176,6 @@ private fun AppScaffold(viewModel: MainViewModel) {
                             TAB_BROWSER -> browser.title
                             else -> "设置"
                         },
-                        subtitle = if (tab == TAB_BROWSER) browser.path else "",
                         navigationIcon = {
                             if (tab == TAB_BROWSER && browser.canGoUp) {
                                 TopBarIcon(
