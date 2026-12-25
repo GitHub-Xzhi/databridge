@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.xzhi.databridge.BuildConfig
 import org.xzhi.databridge.R
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -68,11 +65,11 @@ fun AboutScreen(onOpenUrl: (String) -> Unit) {
     ) {
         item(key = "header") {
             Card(modifier = Modifier.fillMaxWidth()) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
                         modifier = Modifier
@@ -88,20 +85,24 @@ fun AboutScreen(onOpenUrl: (String) -> Unit) {
                             modifier = Modifier.size(32.dp),
                         )
                     }
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "数据桥",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "DataBridge · 版本 ${BuildConfig.VERSION_NAME}",
-                            fontSize = 13.sp,
-                            color = colors.onSurfaceVariantSummary,
-                        )
-                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "数据桥",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "版本 ${BuildConfig.VERSION_NAME}",
+                        fontSize = 13.sp,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "作者：Xzhi",
+                        fontSize = 13.sp,
+                        color = colors.onSurfaceVariantSummary,
+                    )
                 }
                 Text(
                     text = "在 root 手机上起一个只监听本机的 HTTP 服务，把 Android/data 里的媒体文件交给 MX Player 播放；" +
@@ -109,7 +110,7 @@ fun AboutScreen(onOpenUrl: (String) -> Unit) {
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     color = colors.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
                 )
             }
         }
@@ -118,13 +119,6 @@ fun AboutScreen(onOpenUrl: (String) -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SmallTitle("信息")
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    BasicComponent(title = "应用名称", summary = "数据桥（DataBridge）")
-                    BasicComponent(title = "包名", summary = BuildConfig.APPLICATION_ID)
-                    BasicComponent(
-                        title = "版本",
-                        summary = "${BuildConfig.VERSION_NAME}（版本号 ${BuildConfig.VERSION_CODE}）",
-                    )
-                    BasicComponent(title = "作者", summary = "Xzhi")
                     ArrowPreference(
                         title = "源代码",
                         summary = SOURCE_CODE_URL,
