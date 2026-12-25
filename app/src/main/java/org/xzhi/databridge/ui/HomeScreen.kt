@@ -1,22 +1,34 @@
 package org.xzhi.databridge.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,7 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.xzhi.databridge.RootStatus
@@ -37,7 +51,6 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -51,6 +64,7 @@ import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** 首页提示弹窗里的「说明」文案。 */
 const val HOME_NOTES_TEXT = "• 服务只监听本机回环地址 127.0.0.1，不对外网开放。\n" +
@@ -94,6 +108,8 @@ fun HomeScreen(
     var deleteTarget by rememberSaveable { mutableStateOf<String?>(null) }
     // 是否显示「清空历史播放」确认弹窗。
     var clearConfirm by rememberSaveable { mutableStateOf(false) }
+    // 当前滑开操作按钮的历史条目路径；同一时间只展开一条。
+    var openHistoryRow by remember { mutableStateOf<String?>(null) }
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 96.dp),
@@ -213,32 +229,28 @@ fun HomeScreen(
                             )
                         } else {
                             history.forEach { entry ->
-                                BasicComponent(
-                                    title = entry.displayName,
-                                    summary = if (entry.alias.isBlank()) {
-                                        entry.directory
-                                    } else {
-                                        "${entry.fileName} · ${entry.directory}"
+                                SwipeableHistoryRow(
+                                    entry = entry,
+                                    collapsed = openHistoryRow != entry.path,
+                                    onReveal = { openHistoryRow = entry.path },
+                                    onClosed = {
+                                        if (openHistoryRow == entry.path) openHistoryRow = null
                                     },
-                                    onClick = { onPlayHistory(entry.path) },
-                                    endActions = {
-                                        HistoryActionIcon(
-                                            icon = MiuixIcons.Folder,
-                                            description = "跳转到目录",
-                                            onClick = { onOpenHistoryDir(entry.path) },
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        HistoryActionIcon(
-                                            icon = MiuixIcons.Edit,
-                                            description = if (entry.alias.isBlank()) "设置别名" else "编辑别名",
-                                            onClick = { aliasTarget = entry.path },
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        HistoryActionIcon(
-                                            icon = MiuixIcons.Delete,
-                                            description = "删除记录",
-                                            onClick = { deleteTarget = entry.path },
-                                        )
+                                    onPlay = {
+                                        openHistoryRow = null
+                                        onPlayHistory(entry.path)
+                                    },
+                                    onOpenDir = {
+                                        openHistoryRow = null
+                                        onOpenHistoryDir(entry.path)
+                                    },
+                                    onEditAlias = {
+                                        openHistoryRow = null
+                                        aliasTarget = entry.path
+                                    },
+                                    onDelete = {
+                                        openHistoryRow = null
+                                        deleteTarget = entry.path
                                     },
                                 )
                             }
@@ -404,23 +416,168 @@ fun HomeScreen(
     }
 }
 
-/** 历史播放条目右侧的小图标按钮。 */
+/**
+ * 可左右滑动露出操作按钮的历史播放条目：
+ * 左滑露出右侧「删除」，右滑露出左侧「目录」「别名」。
+ */
 @Composable
-private fun HistoryActionIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
+private fun SwipeableHistoryRow(
+    entry: HistoryEntry,
+    collapsed: Boolean,
+    onReveal: () -> Unit,
+    onClosed: () -> Unit,
+    onPlay: () -> Unit,
+    onOpenDir: () -> Unit,
+    onEditAlias: () -> Unit,
+    onDelete: () -> Unit,
+) {
     val colors = MiuixTheme.colorScheme
-    IconButton(
-        onClick = onClick,
-        backgroundColor = colors.surfaceContainerHigh,
-        minWidth = 32.dp,
-        minHeight = 32.dp,
-        modifier = Modifier.size(32.dp),
+    val density = LocalDensity.current
+    val actionWidth = 76.dp
+    val leftActionsWidth = actionWidth * 2
+    val deletePx = with(density) { actionWidth.toPx() }
+    val leftActionsPx = with(density) { leftActionsWidth.toPx() }
+    val offsetState = remember(entry.path) { mutableFloatStateOf(0f) }
+    val dragState = rememberDraggableState { delta ->
+        offsetState.floatValue = (offsetState.floatValue + delta).coerceIn(-deletePx, leftActionsPx)
+    }
+
+    // 其他条目滑开时收起当前条目。
+    LaunchedEffect(collapsed, entry.path) {
+        if (collapsed && offsetState.floatValue != 0f) {
+            animateSwipeTo(offsetState, 0f)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .draggable(
+                state = dragState,
+                orientation = Orientation.Horizontal,
+                onDragStopped = {
+                    val target = when {
+                        offsetState.floatValue <= -deletePx * 0.4f -> -deletePx
+                        offsetState.floatValue >= leftActionsPx * 0.35f -> leftActionsPx
+                        else -> 0f
+                    }
+                    if (target != 0f) {
+                        onReveal()
+                        animateSwipeTo(offsetState, target)
+                    } else {
+                        animateSwipeTo(offsetState, 0f)
+                        onClosed()
+                    }
+                },
+            ),
+    ) {
+        // 右滑露出的左侧两个按钮：目录跳转 + 别名编辑。
+        Row(
+            modifier = Modifier.matchParentSize(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SwipeActionButton(
+                icon = MiuixIcons.Folder,
+                label = "目录",
+                backgroundColor = colors.primaryContainer,
+                contentColor = colors.onPrimaryContainer,
+                onClick = onOpenDir,
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(actionWidth),
+            )
+            SwipeActionButton(
+                icon = MiuixIcons.Edit,
+                label = "别名",
+                backgroundColor = colors.secondaryContainer,
+                contentColor = colors.onSecondaryContainer,
+                onClick = onEditAlias,
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(actionWidth),
+            )
+        }
+        // 左滑露出的右侧删除按钮。
+        Row(
+            modifier = Modifier.matchParentSize(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SwipeActionButton(
+                icon = MiuixIcons.Delete,
+                label = "删除",
+                backgroundColor = colors.errorContainer,
+                contentColor = colors.onErrorContainer,
+                onClick = onDelete,
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(actionWidth),
+            )
+        }
+        BasicComponent(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offsetState.floatValue.roundToInt(), 0) }
+                .background(colors.surfaceContainer),
+            title = entry.displayName,
+            summary = if (entry.alias.isBlank()) {
+                entry.directory
+            } else {
+                "${entry.fileName} · ${entry.directory}"
+            },
+            onClick = {
+                // 滑开状态下点条目先收起，不直接播放。
+                if (offsetState.floatValue != 0f) onClosed() else onPlay()
+            },
+        )
+    }
+}
+
+/** 滑动露出的操作按钮。 */
+@Composable
+private fun SwipeActionButton(
+    icon: ImageVector,
+    label: String,
+    backgroundColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .background(backgroundColor)
+            .clickable(onClick = onClick),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = description,
-            tint = colors.onSurfaceVariantSummary,
-            modifier = Modifier.size(16.dp),
+            contentDescription = label,
+            tint = contentColor,
+            modifier = Modifier.size(18.dp),
         )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = contentColor,
+        )
+    }
+}
+
+/** 以弹性动画把滑动偏移量移到目标值。 */
+private suspend fun animateSwipeTo(state: MutableFloatState, target: Float) {
+    val anim = Animatable(state.floatValue)
+    anim.animateTo(
+        targetValue = target,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+    ) {
+        state.floatValue = value
     }
 }
 
