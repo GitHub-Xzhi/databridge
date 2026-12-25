@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">数据桥</string>
+
+    <!-- 前台服务通知 -->
+    <string name="notif_channel_name">本地 HTTP 服务</string>
+    <string name="notif_channel_desc">显示数据桥 HTTP 桥的运行状态</string>
+    <string name="notif_status_starting">正在启动本地服务…</string>
+    <string name="notif_status_running">运行中 · 127.0.0.1:%d</string>
+    <string name="notif_status_failed">启动失败：%s</string>
+    <string name="notif_action_stop">停止</string>
 </resources>

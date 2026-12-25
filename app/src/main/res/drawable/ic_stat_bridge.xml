@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 通知栏小图标：两个相连的节点，寓意“数据桥” -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6,9a3,3 0 1,0 0.001,0z M18,9a3,3 0 1,0 0.001,0z M9.5,11.1h5v1.8h-5z" />
+</vector>
