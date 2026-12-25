@@ -45,6 +45,9 @@ object BridgeManager {
     private var process: Process? = null
     private var activeToken: String = ""
 
+    /** 启动时请求的端口；服务还在启动阶段（state.port 为 0）时，停止流程用它尝试优雅关闭。 */
+    private var activePort: Int = 0
+
     /** 服务二进制路径。 */
     fun binaryFile(context: Context): File =
         File(context.applicationContext.applicationInfo.nativeLibraryDir, NATIVE_NAME)
@@ -94,6 +97,7 @@ object BridgeManager {
             val proc = ProcessBuilder("su", "-c", command).start()
             process = proc
             activeToken = token
+            activePort = port
 
             // 读 stdout：等待 `LISTEN 127.0.0.1:<port>`。
             Thread {
@@ -141,6 +145,7 @@ object BridgeManager {
             if (listenPort[0] <= 0 || !proc.isAlive) {
                 proc.destroyForcibly()
                 process = null
+                activePort = 0
                 val message = synchronized(stderr) { stderr.toString().trim() }
                     .ifEmpty { "本地服务未能启动（等待超时或进程提前退出）" }
                 _state.value = BridgeState(error = message)
@@ -151,6 +156,7 @@ object BridgeManager {
             }
         } catch (t: Throwable) {
             process = null
+            activePort = 0
             _state.value = BridgeState(error = t.message ?: "启动本地服务失败")
             false
         }
@@ -159,7 +165,7 @@ object BridgeManager {
     /** 停止本地 HTTP 服务（阻塞，需在 IO 线程调用）。 */
     fun stop() = synchronized(lock) {
         val proc = process
-        val port = _state.value.port
+        val port = _state.value.port.takeIf { it > 0 } ?: activePort
         if (proc != null) {
             if (port > 0) {
                 // 先让 Go 服务自己优雅退出。
@@ -182,6 +188,7 @@ object BridgeManager {
         }
         process = null
         activeToken = ""
+        activePort = 0
         _state.value = BridgeState()
     }
 
