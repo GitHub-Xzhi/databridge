@@ -9,7 +9,7 @@
 - 技术栈：Kotlin 原生 + Jetpack Compose + MIUIX（`top.yukonga.miuix.kmp` 0.9.4），root 命令用 libsu 6.0.0（`com.github.topjohnwu.libsu:core`，来自 JitPack）
 - 最低/目标 SDK：minSdk 29，targetSdk / compileSdk 37
 - 版本名：`主版本.年份.月日`（如 `1.26.1225`），versionCode 自动派生（见 `app/build.gradle.kts`）
-- 根目录：`/home/Xzhi/databridge`
+- 根目录：`/home/user/Xzhi/databridge`（持久盘，跨环境重置保留）
 
 ## 目录速查
 
