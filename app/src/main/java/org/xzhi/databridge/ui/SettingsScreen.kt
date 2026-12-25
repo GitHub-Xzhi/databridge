@@ -114,7 +114,7 @@ fun SettingsScreen(
                     )
                     SwitchPreference(
                         title = "后台守护进程",
-                        summary = "开启后由守护进程看护本地服务：退出或划掉 App 后仍可在后台运行，异常退出会自动重启；在 App 里手动停止服务才会结束（重启服务生效）",
+                        summary = "开启后由守护进程看护本地服务：退出或划掉 App 后仍可在后台运行，异常退出会自动重启；在 App 里手动停止服务才会结束。关闭时退出或划掉 App 即停止服务（重启服务生效）",
                         checked = settings.daemonEnabled,
                         onCheckedChange = onDaemonChange,
                     )
