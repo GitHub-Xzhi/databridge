@@ -44,6 +44,7 @@ fun BrowserScreen(
     onEntryClick: (DirEntry) -> Unit,
     onRefresh: () -> Unit,
     onPlay: (DirEntry) -> Unit,
+    onPrepare: (DirEntry) -> Unit,
     onCopyText: (label: String, text: String) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
@@ -127,6 +128,17 @@ fun BrowserScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
+                if (file.name.endsWith(".m3u8", ignoreCase = true)) {
+                    TextButton(
+                        text = "准备播放副本（硬链接到 Download）",
+                        onClick = {
+                            selectedFile = null
+                            onPrepare(file)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
                 TextButton(
                     text = if (url != null) "复制 HTTP 地址" else "复制 HTTP 地址（服务未运行）",
                     onClick = { onCopyText("HTTP 地址", url.orEmpty()) },

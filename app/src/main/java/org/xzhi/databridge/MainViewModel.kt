@@ -19,9 +19,12 @@ import org.xzhi.databridge.bridge.BridgeState
 import org.xzhi.databridge.bridge.BridgeUrl
 import org.xzhi.databridge.data.BridgePrefs
 import org.xzhi.databridge.mx.MxPlayer
+import org.xzhi.databridge.prep.PrepManager
+import org.xzhi.databridge.prep.PrepResult
 import org.xzhi.databridge.root.DirEntry
 import org.xzhi.databridge.root.RootShell
 import org.xzhi.databridge.service.BridgeService
+import java.io.File
 
 /** root 权限状态。 */
 enum class RootStatus { UNKNOWN, CHECKING, GRANTED, DENIED }
@@ -47,6 +50,14 @@ data class BrowserState(
     val title: String
         get() = if (path == BridgeUrl.ANDROID_DATA_ROOT) "Android/data" else path.substringAfterLast('/')
 }
+
+/** 播放副本准备器的状态。 */
+data class PrepState(
+    val running: Boolean = false,
+    val step: String = "",
+    val result: PrepResult? = null,
+    val error: String? = null,
+)
 
 /**
  * 主界面 ViewModel：持有 root 状态、HTTP 桥状态与一次性提示消息。
@@ -180,6 +191,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (!MxPlayer.play(getApplication(), Uri.parse(url), fileName)) {
                 postMessage("无法拉起 MX Player")
             }
+        }
+    }
+
+    // ---------- 播放副本准备器（B 方案） ----------
+
+    /** 准备器的界面状态。 */
+    var prep by mutableStateOf(PrepState())
+        private set
+
+    /** 为当前目录下的 m3u8 生成播放副本（硬链接到 Download/数据桥）。 */
+    fun preparePlaylist(fileName: String) {
+        if (prep.running) return
+        if (MxPlayer.findInstalled(getApplication()) == null) {
+            postMessage("未安装 MX Player")
+            return
+        }
+        val m3u8Path = "${browser.path}/$fileName"
+        prep = PrepState(running = true, step = "正在读取播放列表…")
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching {
+                    PrepManager.prepare(getApplication(), m3u8Path) { step ->
+                        prep = prep.copy(step = step)
+                    }
+                }
+            }
+            prep = outcome.fold(
+                onSuccess = { PrepState(result = it) },
+                onFailure = { PrepState(error = it.message ?: "准备播放副本失败") },
+            )
+        }
+    }
+
+    /** 关闭准备器结果/错误弹窗。 */
+    fun dismissPrep() {
+        if (!prep.running) prep = PrepState()
+    }
+
+    /** 用 MX Player 按文件路径打开已准备好的 m3u8 副本。 */
+    fun playPrepared() {
+        val result = prep.result ?: return
+        val file = File(result.m3u8Path)
+        if (!MxPlayer.play(getApplication(), Uri.fromFile(file), file.name)) {
+            postMessage("无法拉起 MX Player")
         }
     }
 }

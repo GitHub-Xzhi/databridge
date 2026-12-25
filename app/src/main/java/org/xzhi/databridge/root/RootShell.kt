@@ -39,6 +39,21 @@ object RootShell {
             .toList()
     }
 
+    /** 读取文本文件（逐行返回后以 \n 拼回）。失败返回 null。 */
+    fun readText(path: String): String? =
+        run("cat ${quote(path)}")?.joinToString("\n")
+
+    /**
+     * 把一段 shell 脚本通过 stdin 交给 root shell 执行（类似 source），返回 stdout 行列表；失败返回 null。
+     * 注意：脚本里不要写 exit，否则会结束 libsu 的常驻 shell。
+     */
+    fun runScript(script: String): List<String>? {
+        val out = mutableListOf<String>()
+        val err = mutableListOf<String>()
+        val result = Shell.cmd(script.byteInputStream()).to(out, err).exec()
+        return if (result.isSuccess) out else null
+    }
+
     /** 把字符串包成 POSIX shell 单引号字面量。 */
     fun quote(arg: String): String = "'" + arg.replace("'", "'\"'\"'") + "'"
 }

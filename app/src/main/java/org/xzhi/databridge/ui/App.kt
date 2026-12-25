@@ -163,6 +163,7 @@ private fun AppScaffold(viewModel: MainViewModel) {
                         onEntryClick = { viewModel.enterDirectory(it.name) },
                         onRefresh = viewModel::refreshBrowser,
                         onPlay = { viewModel.playWithBridge(it.name) },
+                        onPrepare = { viewModel.preparePlaylist(it.name) },
                         onCopyText = copyText,
                     )
                 }
@@ -189,6 +190,13 @@ private fun AppScaffold(viewModel: MainViewModel) {
             }
         }
     }
+
+    // 准备器的进行中 / 完成 / 失败弹窗。
+    PrepDialogs(
+        prep = viewModel.prep,
+        onDismiss = viewModel::dismissPrep,
+        onPlay = viewModel::playPrepared,
+    )
 }
 
 /** 顶栏的小圆角图标按钮。 */
