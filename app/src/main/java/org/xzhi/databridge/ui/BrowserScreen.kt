@@ -107,11 +107,6 @@ fun BrowserScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = fullPath,
-                    fontSize = 13.sp,
-                    color = colors.onSurfaceVariantSummary,
-                )
                 if (url != null) {
                     Text(
                         text = url,
