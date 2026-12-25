@@ -59,6 +59,14 @@ data class PrepState(
     val error: String? = null,
 )
 
+/** 设置页展示的配置快照。 */
+data class SettingsState(
+    val port: Int,
+    val token: String,
+    val allowAllStorage: Boolean,
+    val autoStartOnBoot: Boolean,
+)
+
 /**
  * 主界面 ViewModel：持有 root 状态、HTTP 桥状态与一次性提示消息。
  */
@@ -199,6 +207,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 准备器的界面状态。 */
     var prep by mutableStateOf(PrepState())
         private set
+
+    // ---------- 设置 ----------
+
+    /** 设置页的配置快照（与 SharedPreferences 同步）。 */
+    var settings by mutableStateOf(
+        SettingsState(
+            port = prefs.port,
+            token = prefs.token,
+            allowAllStorage = prefs.allowAllStorage,
+            autoStartOnBoot = prefs.autoStartOnBoot,
+        ),
+    )
+        private set
+
+    /** 设置监听端口；若服务正在运行则提示需要重启生效。 */
+    fun setPort(port: Int) {
+        prefs.port = port
+        settings = settings.copy(port = port)
+        notifyRestartIfRunning()
+    }
+
+    /** 设置是否放开整个内部存储。 */
+    fun setAllowAllStorage(allow: Boolean) {
+        prefs.allowAllStorage = allow
+        settings = settings.copy(allowAllStorage = allow)
+        notifyRestartIfRunning()
+    }
+
+    /** 设置是否开机自启。 */
+    fun setAutoStartOnBoot(auto: Boolean) {
+        prefs.autoStartOnBoot = auto
+        settings = settings.copy(autoStartOnBoot = auto)
+    }
+
+    /** 重新生成访问令牌。 */
+    fun regenerateToken() {
+        val token = prefs.regenerateToken()
+        settings = settings.copy(token = token)
+        notifyRestartIfRunning()
+    }
+
+    private fun notifyRestartIfRunning() {
+        val state = bridgeState.value
+        if (state.running || state.starting) {
+            postMessage("已保存，重启服务后生效")
+        }
+    }
 
     /** 为当前目录下的 m3u8 生成播放副本（硬链接到 Download/数据桥）。 */
     fun preparePlaylist(fileName: String) {

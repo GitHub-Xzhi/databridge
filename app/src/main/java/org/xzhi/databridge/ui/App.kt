@@ -43,6 +43,7 @@ import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
 import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.icon.extended.Home
 import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
@@ -51,6 +52,9 @@ private const val TAB_HOME = 0
 
 /** 底部导航页签：浏览。 */
 private const val TAB_BROWSER = 1
+
+/** 底部导航页签：设置。 */
+private const val TAB_SETTINGS = 2
 
 /** 数据桥应用根组合：主题 + 壳 + 页面切换。 */
 @Composable
@@ -116,7 +120,8 @@ private fun AppScaffold(viewModel: MainViewModel) {
             SmallTopAppBar(
                 title = when (tab) {
                     TAB_HOME -> "数据桥"
-                    else -> browser.title
+                    TAB_BROWSER -> browser.title
+                    else -> "设置"
                 },
                 subtitle = if (tab == TAB_BROWSER) browser.path else "",
                 navigationIcon = {
@@ -147,8 +152,8 @@ private fun AppScaffold(viewModel: MainViewModel) {
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding),
             ) {
-                if (tab == TAB_HOME) {
-                    HomeScreen(
+                when {
+                    tab == TAB_HOME -> HomeScreen(
                         state = bridgeState,
                         rootStatus = viewModel.rootStatus,
                         onStart = viewModel::startBridge,
@@ -156,8 +161,8 @@ private fun AppScaffold(viewModel: MainViewModel) {
                         onRequestRoot = viewModel::checkRoot,
                         onOpenBrowser = { tab = TAB_BROWSER },
                     )
-                } else {
-                    BrowserScreen(
+
+                    tab == TAB_BROWSER -> BrowserScreen(
                         state = browser,
                         httpUrlFor = viewModel::httpUrlFor,
                         onEntryClick = { viewModel.enterDirectory(it.name) },
@@ -165,6 +170,16 @@ private fun AppScaffold(viewModel: MainViewModel) {
                         onPlay = { viewModel.playWithBridge(it.name) },
                         onPrepare = { viewModel.preparePlaylist(it.name) },
                         onCopyText = copyText,
+                    )
+
+                    else -> SettingsScreen(
+                        settings = viewModel.settings,
+                        bridgeRunning = bridgeState.running || bridgeState.starting,
+                        onPortChange = viewModel::setPort,
+                        onAllowAllStorageChange = viewModel::setAllowAllStorage,
+                        onAutoStartChange = viewModel::setAutoStartOnBoot,
+                        onRegenerateToken = viewModel::regenerateToken,
+                        onCopyToken = { copyText("访问令牌", viewModel.settings.token) },
                     )
                 }
             }
@@ -186,6 +201,12 @@ private fun AppScaffold(viewModel: MainViewModel) {
                     onClick = { tab = TAB_BROWSER },
                     icon = MiuixIcons.Folder,
                     label = "浏览",
+                )
+                FloatingNavigationBarItem(
+                    selected = tab == TAB_SETTINGS,
+                    onClick = { tab = TAB_SETTINGS },
+                    icon = MiuixIcons.Settings,
+                    label = "设置",
                 )
             }
         }
