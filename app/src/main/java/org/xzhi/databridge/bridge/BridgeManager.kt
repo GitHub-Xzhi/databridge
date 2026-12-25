@@ -1,0 +1,202 @@
+package org.xzhi.databridge.bridge
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.xzhi.databridge.data.BridgePrefs
+import org.xzhi.databridge.root.RootShell
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** HTTP 桥的运行状态。 */
+data class BridgeState(
+    val starting: Boolean = false,
+    val running: Boolean = false,
+    val port: Int = 0,
+    val error: String? = null,
+)
+
+/**
+ * HTTP 桥服务的进程管理（单例）。
+ *
+ * 通过 `su -c` 以 root 身份启动打包在 jniLibs 里的 Go 本地 HTTP 服务
+ * （libdatabridge_http.so），从它的标准输出读取 `LISTEN <addr>` 拿到实际端口；
+ * 停止时先请求 `POST /t/<token>/__shutdown` 优雅退出，再兜底杀进程。
+ */
+object BridgeManager {
+    /** 二进制在 APK 的 lib/arm64-v8a 下，安装后位于 applicationInfo.nativeLibraryDir。 */
+    const val NATIVE_NAME = "libdatabridge_http.so"
+
+    private const val LISTEN_PREFIX = "LISTEN "
+    private const val START_TIMEOUT_MS = 30_000L
+    private const val STOP_WAIT_MS = 1_500L
+
+    private val lock = Any()
+
+    private val _state = MutableStateFlow(BridgeState())
+    val state: StateFlow<BridgeState> = _state.asStateFlow()
+
+    private var process: Process? = null
+    private var activeToken: String = ""
+
+    /** 服务二进制路径。 */
+    fun binaryFile(context: Context): File =
+        File(context.applicationContext.applicationInfo.nativeLibraryDir, NATIVE_NAME)
+
+    /** 是否正在运行或启动中。 */
+    fun isActive(): Boolean = process?.isAlive == true || _state.value.starting
+
+    /**
+     * 启动本地 HTTP 服务（阻塞，需在 IO 线程调用）。
+     * @return 是否成功拿到端口并进入运行状态。
+     */
+    fun start(context: Context): Boolean = synchronized(lock) {
+        val app = context.applicationContext
+        if (process?.isAlive == true) return _state.value.running
+
+        _state.value = BridgeState(starting = true)
+
+        val binary = binaryFile(app)
+        if (!binary.isFile || !binary.canExecute()) {
+            _state.value = BridgeState(error = "本地服务二进制不存在或不可执行：${binary.absolutePath}")
+            return false
+        }
+        if (!RootShell.ensureRoot()) {
+            _state.value = BridgeState(error = "没有拿到 root 权限")
+            return false
+        }
+
+        val prefs = BridgePrefs(app)
+        val token = prefs.token
+        val port = prefs.port.coerceIn(0, 65535)
+        val allow = if (prefs.allowAllStorage) BridgeUrl.PUBLIC_ROOT else BridgeUrl.ANDROID_DATA_ROOT
+
+        // root 直接读 /data/media/0，不受 Android 11+ 对 Android/data 的 FUSE 限制。
+        val command = "exec " + listOf(
+            RootShell.quote(binary.absolutePath),
+            "-addr", RootShell.quote("127.0.0.1:$port"),
+            "-token", RootShell.quote(token),
+            "-allow", RootShell.quote(allow),
+        ).joinToString(" ")
+
+        val stderr = StringBuilder()
+        val latch = CountDownLatch(1)
+        // 在读取线程里写入，主线程经 latch 之后读取，涉及跨线程可见性。
+        val listenPort = intArrayOf(0)
+
+        return try {
+            val proc = ProcessBuilder("su", "-c", command).start()
+            process = proc
+            activeToken = token
+
+            // 读 stdout：等待 `LISTEN 127.0.0.1:<port>`。
+            Thread {
+                try {
+                    BufferedReader(InputStreamReader(proc.inputStream)).useLines { lines ->
+                        lines.forEach { line ->
+                            if (line.startsWith(LISTEN_PREFIX)) {
+                                listenPort[0] = line.substringAfterLast(':').trim().toIntOrNull() ?: 0
+                                latch.countDown()
+                            }
+                        }
+                    }
+                } catch (_: Throwable) {
+                    // 进程被结束时流会关闭，忽略即可
+                }
+            }.apply {
+                name = "databridge-http-stdout"
+                isDaemon = true
+                start()
+            }
+
+            // 读 stderr：启动失败时作为错误信息展示。
+            Thread {
+                try {
+                    BufferedReader(InputStreamReader(proc.errorStream)).useLines { lines ->
+                        lines.forEach { line ->
+                            synchronized(stderr) { stderr.appendLine(line) }
+                        }
+                    }
+                } catch (_: Throwable) {
+                    // 同上
+                }
+            }.apply {
+                name = "databridge-http-stderr"
+                isDaemon = true
+                start()
+            }
+
+            val deadline = System.currentTimeMillis() + START_TIMEOUT_MS
+            while (System.currentTimeMillis() < deadline) {
+                if (latch.await(50, TimeUnit.MILLISECONDS)) break
+                if (!proc.isAlive) break
+            }
+
+            if (listenPort[0] <= 0 || !proc.isAlive) {
+                proc.destroyForcibly()
+                process = null
+                val message = synchronized(stderr) { stderr.toString().trim() }
+                    .ifEmpty { "本地服务未能启动（等待超时或进程提前退出）" }
+                _state.value = BridgeState(error = message)
+                false
+            } else {
+                _state.value = BridgeState(running = true, port = listenPort[0])
+                true
+            }
+        } catch (t: Throwable) {
+            process = null
+            _state.value = BridgeState(error = t.message ?: "启动本地服务失败")
+            false
+        }
+    }
+
+    /** 停止本地 HTTP 服务（阻塞，需在 IO 线程调用）。 */
+    fun stop() = synchronized(lock) {
+        val proc = process
+        val port = _state.value.port
+        if (proc != null) {
+            if (port > 0) {
+                // 先让 Go 服务自己优雅退出。
+                runCatching { postShutdown(port) }
+            }
+            try {
+                proc.waitFor(STOP_WAIT_MS, TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+            if (proc.isAlive) {
+                proc.destroy()
+                try {
+                    proc.waitFor(500, TimeUnit.MILLISECONDS)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+            }
+            if (proc.isAlive) proc.destroyForcibly()
+        }
+        process = null
+        activeToken = ""
+        _state.value = BridgeState()
+    }
+
+    /** 请求 Go 服务的 __shutdown 接口（仅本机回环）。 */
+    private fun postShutdown(port: Int) {
+        val conn = URL("http://127.0.0.1:$port/t/$activeToken/__shutdown")
+            .openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 500
+            conn.readTimeout = 500
+            conn.connect()
+            conn.responseCode
+        } finally {
+            conn.disconnect()
+        }
+    }
+}

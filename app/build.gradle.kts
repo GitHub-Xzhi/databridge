@@ -115,5 +115,7 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-squircle-android:0.9.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // libsu：执行 root 命令（维护固定版本，见 settings.gradle.kts 的 jitpack 仓库）
+    implementation("com.github.topjohnwu.libsu:core:6.0.0")
     testImplementation("junit:junit:4.13.2")
 }
