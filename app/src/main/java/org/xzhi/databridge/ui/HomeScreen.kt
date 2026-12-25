@@ -1,0 +1,225 @@
+package org.xzhi.databridge.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.xzhi.databridge.RootStatus
+import org.xzhi.databridge.bridge.BridgeState
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.util.Locale
+
+/** 服务状态圆点颜色。 */
+private val ColorRunning = Color(0xFF2BAE66)
+private val ColorStarting = Color(0xFFE3A008)
+
+/**
+ * 首页：展示 HTTP 桥的运行状态，提供启动/停止入口，并说明使用步骤。
+ */
+@Composable
+fun HomeScreen(
+    state: BridgeState,
+    rootStatus: RootStatus,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onRequestRoot: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "status") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SmallTitle("本地 HTTP 服务")
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        StatusDot(state)
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = statusTitle(state),
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = statusDetail(state),
+                                fontSize = 13.sp,
+                                color = if (state.error != null) colors.error else colors.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    if (state.running || state.starting) {
+                        Button(
+                            onClick = onStop,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                color = colors.errorContainer,
+                                contentColor = colors.onErrorContainer,
+                            ),
+                        ) {
+                            Text("停止服务")
+                        }
+                    } else {
+                        Button(
+                            onClick = onStart,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                        ) {
+                            Text("启动服务")
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = rootStatusText(rootStatus),
+                            fontSize = 13.sp,
+                            color = if (rootStatus == RootStatus.DENIED) colors.error else colors.onSurfaceVariantSummary,
+                        )
+                        if (rootStatus == RootStatus.DENIED) {
+                            TextButton(
+                                text = "重新授权",
+                                onClick = onRequestRoot,
+                                minHeight = 32.dp,
+                                insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "usage") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SmallTitle("怎么用")
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    StepRow(1, "授予 root 权限并启动上面的服务（首次启动会弹出 root 授权）。")
+                    StepRow(2, "到「浏览」里进入 Android/data，点开存放视频的目录（例如 cc.vod.mov 等）。")
+                    StepRow(3, "点击 .m3u8 或视频文件，选择「用 MX Player 播放（HTTP 桥）」。")
+                    StepRow(4, "也可以选「准备播放副本」：把分片硬链接到 Download/数据桥，让 MX Player 可以直接按文件路径打开。")
+                }
+            }
+        }
+
+        item(key = "notes") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SmallTitle("说明")
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "• 服务只监听本机回环地址 127.0.0.1，不对外网开放。\n" +
+                            "• 每个地址都带有随机访问令牌，其他 App 不知道令牌就无法读取。\n" +
+                            "• 默认只允许访问 Android/data，可在设置里放开到整个内部存储。",
+                        fontSize = 14.sp,
+                        color = colors.onSurfaceVariantSummary,
+                        lineHeight = 21.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusDot(state: BridgeState) {
+    val color = when {
+        state.error != null -> MiuixTheme.colorScheme.error
+        state.running -> ColorRunning
+        state.starting -> ColorStarting
+        else -> MiuixTheme.colorScheme.outline
+    }
+    Box(
+        modifier = Modifier
+            .size(12.dp)
+            .clip(CircleShape)
+            .background(color),
+    )
+}
+
+private fun statusTitle(state: BridgeState): String = when {
+    state.error != null -> "启动失败"
+    state.running -> "运行中"
+    state.starting -> "正在启动…"
+    else -> "已停止"
+}
+
+private fun statusDetail(state: BridgeState): String = when {
+    state.error != null -> state.error.orEmpty()
+    state.running -> String.format(Locale.US, "127.0.0.1:%d · 仅本机可访问", state.port)
+    state.starting -> "正在申请 root 并拉起本地 Go 服务"
+    else -> "服务未运行，点击下方按钮启动"
+}
+
+private fun rootStatusText(status: RootStatus): String = when (status) {
+    RootStatus.UNKNOWN -> "Root 权限：未检测"
+    RootStatus.CHECKING -> "Root 权限：检测中…"
+    RootStatus.GRANTED -> "Root 权限：已授权"
+    RootStatus.DENIED -> "Root 权限：未授权，无法读取 Android/data"
+}
+
+@Composable
+private fun StepRow(index: Int, text: String) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(colors.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = index.toString(),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.onPrimaryContainer,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            color = colors.onSurface,
+            lineHeight = 20.sp,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
