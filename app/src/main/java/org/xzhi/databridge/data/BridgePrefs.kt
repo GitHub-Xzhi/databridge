@@ -37,6 +37,21 @@ class BridgePrefs(context: Context) {
         get() = prefs.getBoolean(KEY_AUTO_START, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_START, value).apply()
 
+    /** 用 HTTP 桥播放过的文件完整路径，最新的在前。 */
+    var history: List<String>
+        get() = prefs.getString(KEY_HISTORY, null)
+            ?.split('\n')
+            ?.filter { it.isNotBlank() }
+            ?: emptyList()
+        set(value) = prefs.edit().putString(KEY_HISTORY, value.joinToString("\n")).apply()
+
+    /** 记住一次 HTTP 桥播放：去重后移到最前，超出上限的旧记录丢弃。 */
+    fun rememberPlayed(path: String): List<String> {
+        val updated = (listOf(path) + history.filterNot { it == path }).take(MAX_HISTORY)
+        history = updated
+        return updated
+    }
+
     /** 重新生成访问令牌并返回新值。 */
     fun regenerateToken(): String = generateToken().also { token = it }
 
@@ -52,6 +67,10 @@ class BridgePrefs(context: Context) {
         private const val KEY_TOKEN = "http_token"
         private const val KEY_ALLOW_ALL_STORAGE = "allow_all_storage"
         private const val KEY_AUTO_START = "auto_start_on_boot"
+        private const val KEY_HISTORY = "play_history"
+
+        /** 历史播放最多保留的条数。 */
+        private const val MAX_HISTORY = 30
 
         /** 默认端口。 */
         const val DEFAULT_PORT = 18080

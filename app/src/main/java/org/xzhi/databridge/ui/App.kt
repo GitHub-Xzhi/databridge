@@ -222,10 +222,12 @@ private fun AppScaffold(viewModel: MainViewModel) {
                     tab == TAB_HOME -> HomeScreen(
                         state = bridgeState,
                         rootStatus = viewModel.rootStatus,
+                        history = viewModel.history,
                         onStart = viewModel::startBridge,
                         onStop = viewModel::stopBridge,
                         onRequestRoot = viewModel::checkRoot,
                         onOpenBrowser = { tab = TAB_BROWSER },
+                        onPlayHistory = viewModel::playWithBridge,
                     )
 
                     tab == TAB_BROWSER -> BrowserScreen(
@@ -233,7 +235,7 @@ private fun AppScaffold(viewModel: MainViewModel) {
                         httpUrlFor = viewModel::httpUrlFor,
                         onEntryClick = { viewModel.enterDirectory(it.name) },
                         onRefresh = viewModel::refreshBrowser,
-                        onPlay = { viewModel.playWithBridge(it.name) },
+                        onPlay = { viewModel.playWithBridge("${viewModel.browser.path}/${it.name}") },
                         onPrepare = { viewModel.preparePlaylist(it.name) },
                         onCopyText = copyText,
                     )

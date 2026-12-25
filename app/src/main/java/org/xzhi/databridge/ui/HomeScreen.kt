@@ -1,6 +1,7 @@
 package org.xzhi.databridge.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,12 +29,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.xzhi.databridge.RootStatus
 import org.xzhi.databridge.bridge.BridgeState
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.ExpandLess
+import top.yukonga.miuix.kmp.icon.extended.ExpandMore
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
@@ -49,10 +59,12 @@ private val ColorStarting = Color(0xFFE3A008)
 fun HomeScreen(
     state: BridgeState,
     rootStatus: RootStatus,
+    history: List<String>,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onRequestRoot: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onPlayHistory: (String) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     LazyColumn(
@@ -141,6 +153,51 @@ fun HomeScreen(
                     StepRow(2, "到「浏览」里进入 Android/data，点开存放视频的目录。")
                     StepRow(3, "点击 .m3u8 或视频文件，选择「用 MX Player 播放（HTTP 桥）」。")
                     StepRow(4, "也可以选「准备播放副本」：把分片硬链接到 Download/数据桥，让 MX Player 可以直接按文件路径打开。")
+                }
+            }
+        }
+
+        item(key = "history") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                var expanded by rememberSaveable { mutableStateOf(true) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { expanded = !expanded }
+                        .padding(end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SmallTitle(
+                        text = "历史播放",
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = if (expanded) MiuixIcons.ExpandLess else MiuixIcons.ExpandMore,
+                        contentDescription = if (expanded) "收起历史播放" else "展开历史播放",
+                        tint = colors.onSurfaceVariantSummary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                if (expanded) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        if (history.isEmpty()) {
+                            Text(
+                                text = "用「MX Player 播放（HTTP 桥）」打开过的文件会记录在这里",
+                                fontSize = 13.sp,
+                                color = colors.onSurfaceVariantSummary,
+                                lineHeight = 19.sp,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            )
+                        } else {
+                            history.forEach { path ->
+                                BasicComponent(
+                                    title = path.substringAfterLast('/'),
+                                    summary = path.substringBeforeLast('/', ""),
+                                    onClick = { onPlayHistory(path) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

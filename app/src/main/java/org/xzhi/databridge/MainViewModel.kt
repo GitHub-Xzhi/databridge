@@ -90,6 +90,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: MutableSharedFlow<String> get() = _messages
 
+    /** 通过 HTTP 桥播放过的文件历史（完整路径，最新的在前）。 */
+    var history by mutableStateOf(prefs.history)
+        private set
+
     init {
         checkRoot()
     }
@@ -174,15 +178,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * 用 HTTP 桥 + MX Player 播放浏览器里的文件：
-     * 服务没启动会先启动并等待就绪，再拼出带令牌的本机地址交给 MX Player。
+     * 用 HTTP 桥 + MX Player 播放某个公开完整路径的文件：
+     * 服务没启动会先启动并等待就绪，再拼出带令牌的本机地址交给 MX Player；
+     * 同时把该文件记入首页的历史播放列表。
      */
-    fun playWithBridge(fileName: String) {
+    fun playWithBridge(publicPath: String) {
         viewModelScope.launch {
             if (MxPlayer.findInstalled(getApplication()) == null) {
                 postMessage("未安装 MX Player")
                 return@launch
             }
+            history = prefs.rememberPlayed(publicPath)
             if (!bridgeState.value.running) {
                 postMessage("正在启动本地服务…")
                 startBridge()
@@ -195,8 +201,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 postMessage(state.error?.let { "启动本地服务失败：$it" } ?: "启动本地服务超时，请回首页查看状态")
                 return@launch
             }
-            val url = BridgeUrl.fileUrl(state.port, prefs.token, "${browser.path}/$fileName")
-            if (!MxPlayer.play(getApplication(), Uri.parse(url), fileName)) {
+            val url = BridgeUrl.fileUrl(state.port, prefs.token, publicPath)
+            if (!MxPlayer.play(getApplication(), Uri.parse(url), publicPath.substringAfterLast('/'))) {
                 postMessage("无法拉起 MX Player")
             }
         }
