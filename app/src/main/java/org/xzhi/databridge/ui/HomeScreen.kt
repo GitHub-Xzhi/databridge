@@ -43,10 +43,18 @@ import top.yukonga.miuix.kmp.icon.extended.ExpandMore
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
-/** 首页「说明」弹窗里的说明文案。 */
+/** 首页提示弹窗里的「说明」文案。 */
 const val HOME_NOTES_TEXT = "• 服务只监听本机回环地址 127.0.0.1，不对外网开放。\n" +
     "• 每个地址都带有随机访问令牌，其他 App 不知道令牌就无法读取。\n" +
     "• 默认只允许访问 Android/data，可在设置里放开到整个内部存储。"
+
+/** 首页提示弹窗里的「怎么用」步骤。 */
+val HOME_USAGE_STEPS: List<String> = listOf(
+    "授予 root 权限并启动上面的服务（首次启动会弹出 root 授权）。",
+    "到「浏览」里进入 Android/data，点开存放视频的目录。",
+    "点击 .m3u8 或视频文件，选择「用 MX Player 播放（HTTP 桥）」。",
+    "也可以选「准备播放副本」：把分片硬链接到 Download/数据桥，让 MX Player 可以直接按文件路径打开。",
+)
 
 /** 服务状态圆点颜色。 */
 private val ColorRunning = Color(0xFF2BAE66)
@@ -141,18 +149,6 @@ fun HomeScreen(
                             )
                         }
                     }
-                }
-            }
-        }
-
-        item(key = "usage") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SmallTitle("怎么用")
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    StepRow(1, "授予 root 权限并启动上面的服务（首次启动会弹出 root 授权）。")
-                    StepRow(2, "到「浏览」里进入 Android/data，点开存放视频的目录。")
-                    StepRow(3, "点击 .m3u8 或视频文件，选择「用 MX Player 播放（HTTP 桥）」。")
-                    StepRow(4, "也可以选「准备播放副本」：把分片硬链接到 Download/数据桥，让 MX Player 可以直接按文件路径打开。")
                 }
             }
         }
@@ -252,13 +248,14 @@ private fun rootStatusText(status: RootStatus): String = when (status) {
     RootStatus.DENIED -> "Root 权限：未授权，无法读取 Android/data"
 }
 
+/** 提示弹窗里的带序号步骤行。 */
 @Composable
-private fun StepRow(index: Int, text: String) {
+fun StepRow(index: Int, text: String) {
     val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(vertical = 5.dp),
     ) {
         Box(
             modifier = Modifier
