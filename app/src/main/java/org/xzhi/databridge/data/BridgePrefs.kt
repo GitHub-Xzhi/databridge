@@ -57,6 +57,11 @@ class BridgePrefs(context: Context) {
         return updated
     }
 
+    /** 上次成功打开的目录完整路径，下次进入浏览页时恢复。 */
+    var lastBrowserPath: String?
+        get() = prefs.getString(KEY_BROWSER_PATH, null)?.takeIf { it.isNotBlank() }
+        set(value) = prefs.edit().putString(KEY_BROWSER_PATH, value).apply()
+
     /** 重新生成访问令牌并返回新值。 */
     fun regenerateToken(): String = generateToken().also { token = it }
 
@@ -73,6 +78,7 @@ class BridgePrefs(context: Context) {
         private const val KEY_ALLOW_ALL_STORAGE = "allow_all_storage"
         private const val KEY_AUTO_START = "auto_start_on_boot"
         private const val KEY_DAEMON = "daemon_enabled"
+        private const val KEY_BROWSER_PATH = "last_browser_path"
         private const val KEY_HISTORY = "play_history"
 
         /** 历史播放最多保留的条数。 */

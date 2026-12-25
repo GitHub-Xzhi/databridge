@@ -81,8 +81,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var rootStatus by mutableStateOf(RootStatus.UNKNOWN)
         private set
 
-    /** Android/data 目录浏览状态。 */
-    var browser by mutableStateOf(BrowserState())
+    /** 目录浏览状态：优先恢复上次成功打开的目录。 */
+    var browser by mutableStateOf(
+        BrowserState(path = prefs.lastBrowserPath ?: BridgeUrl.ANDROID_DATA_ROOT),
+    )
         private set
 
     private var browserLoaded = false
@@ -130,11 +132,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- 文件浏览 ----------
 
-    /** 首次进入浏览页时加载 Android/data 根目录。 */
+    /** 首次进入浏览页时加载上次打开过的目录（没有记录时加载 Android/data 根目录）。 */
     fun ensureBrowserLoaded() {
         if (browserLoaded) return
         browserLoaded = true
-        browse(BridgeUrl.ANDROID_DATA_ROOT)
+        browse(browser.path)
     }
 
     /** 读取指定目录内容（通过 root 的 ls，不受 FUSE 限制）。 */
@@ -150,6 +152,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // 目录在前、文件在后，名称升序。
                 val sorted = result.sortedWith(compareBy<DirEntry> { !it.isDirectory }.thenBy { it.name })
                 browser = browser.copy(entries = sorted, loading = false, error = null)
+                // 记住成功打开的目录，下次进来直接恢复。
+                prefs.lastBrowserPath = path
             }
         }
     }
