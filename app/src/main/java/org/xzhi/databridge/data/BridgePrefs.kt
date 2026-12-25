@@ -3,6 +3,18 @@ package org.xzhi.databridge.data
 import android.content.Context
 import java.security.SecureRandom
 
+/** 首页历史播放条目：文件完整路径 + 可选显示别名。 */
+data class HistoryEntry(val path: String, val alias: String = "") {
+    /** 原文件名。 */
+    val fileName: String get() = path.substringAfterLast('/')
+
+    /** 列表标题：有别名显示别名，否则显示原文件名。 */
+    val displayName: String get() = alias.ifBlank { fileName }
+
+    /** 文件所在目录的完整路径。 */
+    val directory: String get() = path.substringBeforeLast('/', "")
+}
+
 /**
  * 数据桥的本地配置（SharedPreferences）。
  * 目前放 HTTP 桥相关的设置：端口、访问令牌、允许范围、开机自启。
@@ -50,11 +62,48 @@ class BridgePrefs(context: Context) {
             ?: emptyList()
         set(value) = prefs.edit().putString(KEY_HISTORY, value.joinToString("\n")).apply()
 
-    /** 记住一次 HTTP 桥播放：去重后移到最前，超出上限的旧记录丢弃。 */
-    fun rememberPlayed(path: String): List<String> {
+    /** 历史播放条目（含显示别名），最新的在前。 */
+    val historyEntries: List<HistoryEntry>
+        get() {
+            val aliases = historyAliases
+            return history.map { HistoryEntry(it, aliases[it].orEmpty()) }
+        }
+
+    /** 历史播放的显示别名：完整路径 -> 别名。用 "路径\0别名" 存入 StringSet。 */
+    private var historyAliases: Map<String, String>
+        get() = prefs.getStringSet(KEY_HISTORY_ALIASES, null)
+            ?.mapNotNull { raw ->
+                val sep = raw.indexOf(ALIAS_SEPARATOR)
+                if (sep <= 0 || sep == raw.lastIndex) null
+                else raw.substring(0, sep) to raw.substring(sep + 1)
+            }?.toMap() ?: emptyMap()
+        set(value) {
+            val encoded = value.filterValues { it.isNotBlank() }
+                .map { (path, alias) -> "$path$ALIAS_SEPARATOR$alias" }.toSet()
+            prefs.edit().putStringSet(KEY_HISTORY_ALIASES, encoded).apply()
+        }
+
+    /** 记住一次 HTTP 桥播放：去重后移到最前，超出上限的旧记录及孤立别名丢弃。 */
+    fun rememberPlayed(path: String): List<HistoryEntry> {
         val updated = (listOf(path) + history.filterNot { it == path }).take(MAX_HISTORY)
         history = updated
-        return updated
+        val kept = updated.toSet()
+        val aliases = historyAliases
+        if (aliases.keys.any { it !in kept }) {
+            historyAliases = aliases.filterKeys { it in kept }
+        }
+        return historyEntries
+    }
+
+    /** 设置或删除（alias 为空）某条历史播放的显示别名。 */
+    fun setHistoryAlias(path: String, alias: String): List<HistoryEntry> {
+        val trimmed = alias.trim()
+        if (path in history) {
+            val updated = historyAliases.toMutableMap()
+            if (trimmed.isEmpty()) updated.remove(path) else updated[path] = trimmed
+            historyAliases = updated
+        }
+        return historyEntries
     }
 
     /** 上次成功打开的目录完整路径，下次进入浏览页时恢复。 */
@@ -80,6 +129,8 @@ class BridgePrefs(context: Context) {
         private const val KEY_DAEMON = "daemon_enabled"
         private const val KEY_BROWSER_PATH = "last_browser_path"
         private const val KEY_HISTORY = "play_history"
+        private const val KEY_HISTORY_ALIASES = "history_aliases"
+        private const val ALIAS_SEPARATOR = '\u0000'
 
         /** 历史播放最多保留的条数。 */
         private const val MAX_HISTORY = 30

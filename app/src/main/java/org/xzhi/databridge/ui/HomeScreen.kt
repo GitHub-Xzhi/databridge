@@ -18,28 +18,35 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.xzhi.databridge.RootStatus
 import org.xzhi.databridge.bridge.BridgeState
+import org.xzhi.databridge.data.HistoryEntry
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.ExpandLess
 import top.yukonga.miuix.kmp.icon.extended.ExpandMore
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
@@ -67,14 +74,17 @@ private val ColorStarting = Color(0xFFE3A008)
 fun HomeScreen(
     state: BridgeState,
     rootStatus: RootStatus,
-    history: List<String>,
+    history: List<HistoryEntry>,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onRequestRoot: () -> Unit,
     onOpenBrowser: () -> Unit,
     onPlayHistory: (String) -> Unit,
+    onHistoryAliasChange: (String, String) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
+    // 正在编辑别名的历史条目路径；为 null 表示弹窗关闭。
+    var aliasTarget by rememberSaveable { mutableStateOf<String?>(null) }
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 96.dp),
@@ -185,11 +195,22 @@ fun HomeScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             )
                         } else {
-                            history.forEach { path ->
+                            history.forEach { entry ->
                                 BasicComponent(
-                                    title = path.substringAfterLast('/'),
-                                    summary = path.substringBeforeLast('/', ""),
-                                    onClick = { onPlayHistory(path) },
+                                    title = entry.displayName,
+                                    summary = if (entry.alias.isBlank()) {
+                                        entry.directory
+                                    } else {
+                                        "${entry.fileName} · ${entry.directory}"
+                                    },
+                                    onClick = { onPlayHistory(entry.path) },
+                                    endActions = {
+                                        HistoryActionIcon(
+                                            icon = MiuixIcons.Edit,
+                                            description = if (entry.alias.isBlank()) "设置别名" else "编辑别名",
+                                            onClick = { aliasTarget = entry.path },
+                                        )
+                                    },
                                 )
                             }
                         }
@@ -208,6 +229,88 @@ fun HomeScreen(
                 )
             }
         }
+    }
+
+    // 别名编辑弹窗：支持新增、修改和删除显示别名。
+    val aliasEntry = aliasTarget?.let { target -> history.firstOrNull { it.path == target } }
+    if (aliasEntry != null) {
+        var aliasInput by remember(aliasEntry.path) { mutableStateOf(aliasEntry.alias) }
+        OverlayDialog(
+            show = true,
+            title = if (aliasEntry.alias.isBlank()) "设置别名" else "编辑别名",
+            onDismissRequest = { aliasTarget = null },
+        ) {
+            Text(
+                text = "原文件：${aliasEntry.fileName}",
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = colors.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(8.dp))
+            TextField(
+                value = aliasInput,
+                onValueChange = { aliasInput = it.replace("\n", "") },
+                label = "显示别名",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(
+                    text = "取消",
+                    onClick = { aliasTarget = null },
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = "保存",
+                    onClick = {
+                        onHistoryAliasChange(aliasEntry.path, aliasInput)
+                        aliasTarget = null
+                    },
+                    enabled = aliasInput.trim().isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+            }
+            if (aliasEntry.alias.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                TextButton(
+                    text = "删除别名",
+                    onClick = {
+                        onHistoryAliasChange(aliasEntry.path, "")
+                        aliasTarget = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColors(
+                        color = colors.errorContainer,
+                        textColor = colors.onErrorContainer,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/** 历史播放条目右侧的小图标按钮。 */
+@Composable
+private fun HistoryActionIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    IconButton(
+        onClick = onClick,
+        backgroundColor = colors.surfaceContainerHigh,
+        minWidth = 32.dp,
+        minHeight = 32.dp,
+        modifier = Modifier.size(32.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = colors.onSurfaceVariantSummary,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 

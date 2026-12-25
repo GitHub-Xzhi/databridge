@@ -18,6 +18,7 @@ import org.xzhi.databridge.bridge.BridgeManager
 import org.xzhi.databridge.bridge.BridgeState
 import org.xzhi.databridge.bridge.BridgeUrl
 import org.xzhi.databridge.data.BridgePrefs
+import org.xzhi.databridge.data.HistoryEntry
 import org.xzhi.databridge.mx.MxPlayer
 import org.xzhi.databridge.prep.PrepManager
 import org.xzhi.databridge.prep.PrepResult
@@ -93,8 +94,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: MutableSharedFlow<String> get() = _messages
 
-    /** 通过 HTTP 桥播放过的文件历史（完整路径，最新的在前）。 */
-    var history by mutableStateOf(prefs.history)
+    /** 通过 HTTP 桥播放过的文件历史（含显示别名，最新的在前）。 */
+    var history by mutableStateOf(prefs.historyEntries)
         private set
 
     init {
@@ -226,6 +227,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 postMessage("无法拉起 MX Player")
             }
         }
+    }
+
+    /** 设置历史播放条目的显示别名；传空字符串删除别名。 */
+    fun setHistoryAlias(path: String, alias: String) {
+        history = prefs.setHistoryAlias(path, alias)
     }
 
     // ---------- 播放副本准备器（B 方案） ----------
