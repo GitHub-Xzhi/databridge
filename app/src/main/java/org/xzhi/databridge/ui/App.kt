@@ -102,8 +102,10 @@ private fun AppScaffold(viewModel: MainViewModel) {
     val bridgeState by viewModel.bridgeState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
-    // 关于页是压栈在设置页之上的二级页面。
+    // 关于页、硬链接管理页是压栈在设置页之上的二级页面。
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showHardLinks by rememberSaveable { mutableStateOf(false) }
+    val isSecondaryPage = showAbout || showHardLinks
     // 首页右上角提示图标打开的「说明」弹窗。
     var showNotes by rememberSaveable { mutableStateOf(false) }
     // 长按浏览页标题弹出的「打开目录」路径输入弹窗。
@@ -132,8 +134,10 @@ private fun AppScaffold(viewModel: MainViewModel) {
     }
 
     val browser = viewModel.browser
-    BackHandler(enabled = showAbout) { showAbout = false }
-    BackHandler(enabled = !showAbout && tab == TAB_BROWSER && browser.canGoUp) {
+    BackHandler(enabled = isSecondaryPage) {
+        if (showAbout) showAbout = false else showHardLinks = false
+    }
+    BackHandler(enabled = !isSecondaryPage && tab == TAB_BROWSER && browser.canGoUp) {
         viewModel.browserGoUp()
     }
 
@@ -165,6 +169,24 @@ private fun AppScaffold(viewModel: MainViewModel) {
                             icon = MiuixIcons.ChevronBackward,
                             description = "返回设置",
                             onClick = { showAbout = false },
+                        )
+                    },
+                )
+            } else if (showHardLinks) {
+                SmallTopAppBar(
+                    title = "硬链接管理",
+                    navigationIcon = {
+                        TopBarIcon(
+                            icon = MiuixIcons.ChevronBackward,
+                            description = "返回设置",
+                            onClick = { showHardLinks = false },
+                        )
+                    },
+                    actions = {
+                        TopBarIcon(
+                            icon = MiuixIcons.Refresh,
+                            description = "刷新硬链接列表",
+                            onClick = viewModel::loadHardLinks,
                         )
                     },
                 )
@@ -224,9 +246,9 @@ private fun AppScaffold(viewModel: MainViewModel) {
                     .fillMaxSize()
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding)
-                    // 在内容区左右滑动切换三个页签；关于页是二级页面，不参与切换。
-                    .pointerInput(tab, showAbout) {
-                        if (showAbout) return@pointerInput
+                    // 在内容区左右滑动切换三个页签；二级页面不参与切换。
+                    .pointerInput(tab, isSecondaryPage) {
+                        if (isSecondaryPage) return@pointerInput
                         var totalDrag = 0f
                         val threshold = 72.dp.toPx()
                         detectHorizontalDragGestures(
@@ -248,6 +270,13 @@ private fun AppScaffold(viewModel: MainViewModel) {
             ) {
                 if (showAbout) {
                     AboutScreen(onOpenUrl = openUrl)
+                } else if (showHardLinks) {
+                    HardLinksScreen(
+                        state = viewModel.hardLinks,
+                        onRefresh = viewModel::loadHardLinks,
+                        onDeleteFile = viewModel::deleteHardLinkFile,
+                        onDeleteGroup = viewModel::deleteHardLinkGroup,
+                    )
                 } else when {
                     tab == TAB_HOME -> HomeScreen(
                         state = bridgeState,
@@ -285,14 +314,18 @@ private fun AppScaffold(viewModel: MainViewModel) {
                         onDaemonChange = viewModel::setDaemonEnabled,
                         onRegenerateToken = viewModel::regenerateToken,
                         onCopyToken = { copyText("访问令牌", viewModel.settings.token) },
+                        onOpenHardLinks = {
+                            viewModel.loadHardLinks()
+                            showHardLinks = true
+                        },
                         onOpenAbout = { showAbout = true },
                     )
                 }
             }
             // 悬浮导航栏叠在内容之上，周边不铺底色，页面内容从胶囊四周透出；
             // FloatingNavigationBar 的 modifier 会落到内层 Row 上，所以外面再包一层 Box 负责贴底居中。
-            // 关于页是二级页面，不显示导航栏。
-            if (!showAbout) {
+            // 二级页面不显示导航栏。
+            if (!isSecondaryPage) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)

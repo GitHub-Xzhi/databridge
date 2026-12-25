@@ -44,6 +44,7 @@ fun SettingsScreen(
     onDaemonChange: (Boolean) -> Unit,
     onRegenerateToken: () -> Unit,
     onCopyToken: () -> Unit,
+    onOpenHardLinks: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
@@ -164,6 +165,11 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SmallTitle("其他")
                 Card(modifier = Modifier.fillMaxWidth()) {
+                    ArrowPreference(
+                        title = "硬链接管理",
+                        summary = "查看播放副本里哪些文件是硬链接，并删除硬链接",
+                        onClick = onOpenHardLinks,
+                    )
                     ArrowPreference(
                         title = "关于",
                         summary = "作者、版本、源代码与开源协议",
