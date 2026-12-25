@@ -174,6 +174,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         browse(browser.path)
     }
 
+    /** 通过完整路径快速打开目录。 */
+    fun openPath(raw: String) {
+        val trimmed = raw.trim()
+        val path = if (trimmed.length > 1) trimmed.trimEnd('/') else trimmed
+        if (!path.startsWith("/") || path == "/") {
+            postMessage("请输入以 / 开头的完整目录路径")
+            return
+        }
+        browse(path)
+    }
+
     // ---------- HTTP 桥播放 ----------
 
     /**

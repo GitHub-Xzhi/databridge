@@ -13,14 +13,22 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +59,7 @@ import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
 import top.yukonga.miuix.kmp.icon.extended.Folder
@@ -92,6 +101,8 @@ private fun AppScaffold(viewModel: MainViewModel) {
     var showAbout by rememberSaveable { mutableStateOf(false) }
     // 首页右上角提示图标打开的「说明」弹窗。
     var showNotes by rememberSaveable { mutableStateOf(false) }
+    // 长按浏览页标题弹出的「打开目录」路径输入弹窗。
+    var showPathDialog by rememberSaveable { mutableStateOf(false) }
 
     // Android 13+ 需要运行时申请通知权限，前台服务的常驻通知才会显示。
     val notificationLauncher = rememberLauncherForActivityResult(
@@ -153,38 +164,53 @@ private fun AppScaffold(viewModel: MainViewModel) {
                     },
                 )
             } else {
-                SmallTopAppBar(
-                    title = when (tab) {
-                        TAB_HOME -> "数据桥"
-                        TAB_BROWSER -> browser.title
-                        else -> "设置"
-                    },
-                    subtitle = if (tab == TAB_BROWSER) browser.path else "",
-                    navigationIcon = {
-                        if (tab == TAB_BROWSER && browser.canGoUp) {
-                            TopBarIcon(
-                                icon = MiuixIcons.ChevronBackward,
-                                description = "返回上一级",
-                                onClick = viewModel::browserGoUp,
-                            )
-                        }
-                    },
-                    actions = {
-                        when (tab) {
-                            TAB_HOME -> TopBarIcon(
-                                icon = MiuixIcons.Info,
-                                description = "说明",
-                                onClick = { showNotes = true },
-                            )
+                Box {
+                    SmallTopAppBar(
+                        title = when (tab) {
+                            TAB_HOME -> "数据桥"
+                            TAB_BROWSER -> browser.title
+                            else -> "设置"
+                        },
+                        subtitle = if (tab == TAB_BROWSER) browser.path else "",
+                        navigationIcon = {
+                            if (tab == TAB_BROWSER && browser.canGoUp) {
+                                TopBarIcon(
+                                    icon = MiuixIcons.ChevronBackward,
+                                    description = "返回上一级",
+                                    onClick = viewModel::browserGoUp,
+                                )
+                            }
+                        },
+                        actions = {
+                            when (tab) {
+                                TAB_HOME -> TopBarIcon(
+                                    icon = MiuixIcons.Info,
+                                    description = "说明",
+                                    onClick = { showNotes = true },
+                                )
 
-                            TAB_BROWSER -> TopBarIcon(
-                                icon = MiuixIcons.Refresh,
-                                description = "刷新目录",
-                                onClick = viewModel::refreshBrowser,
-                            )
-                        }
-                    },
-                )
+                                TAB_BROWSER -> TopBarIcon(
+                                    icon = MiuixIcons.Refresh,
+                                    description = "刷新目录",
+                                    onClick = viewModel::refreshBrowser,
+                                )
+                            }
+                        },
+                    )
+                    // 浏览页标题与路径区域：长按弹出路径输入弹窗快速打开目录。
+                    // 左右各留出 62dp，避开返回/刷新按钮。
+                    if (tab == TAB_BROWSER) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+                                .padding(start = 62.dp, end = 62.dp)
+                                .pointerInput(Unit) {
+                                    detectTapGestures(onLongPress = { showPathDialog = true })
+                                },
+                        )
+                    }
+                }
             }
         },
     ) { innerPadding ->
@@ -310,6 +336,51 @@ private fun AppScaffold(viewModel: MainViewModel) {
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.textButtonColorsPrimary(),
             )
+        }
+    }
+
+    if (showPathDialog) {
+        var pathInput by remember { mutableStateOf(viewModel.browser.path) }
+        OverlayDialog(
+            show = true,
+            title = "打开目录",
+            onDismissRequest = { showPathDialog = false },
+        ) {
+            Text(
+                text = "输入完整目录路径，例如 /storage/emulated/0/Android/data/...",
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = colors.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(8.dp))
+            TextField(
+                value = pathInput,
+                onValueChange = { pathInput = it },
+                label = "完整路径",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(
+                    text = "取消",
+                    onClick = { showPathDialog = false },
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = "确定",
+                    onClick = {
+                        showPathDialog = false
+                        viewModel.openPath(pathInput)
+                    },
+                    enabled = pathInput.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+            }
         }
     }
 
