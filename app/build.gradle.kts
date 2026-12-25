@@ -51,6 +51,8 @@ android {
         versionCode = versionCodeFromName(appVersionName)
         versionName = appVersionName
         vectorDrawables { useSupportLibrary = false }
+        // 本地 HTTP 服务只提供 arm64 二进制，APK 也只保留 arm64-v8a。
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     signingConfigs {
@@ -94,6 +96,12 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        // 让原生库（含 Go 的 libdatabridge_http.so）解压到 nativeLibraryDir，才能被 su 执行。
+        jniLibs {
+            useLegacyPackaging = true
+            // Go 二进制已经 -s -w 过，不需要 Android 的 strip 再处理。
+            keepDebugSymbols += "**/libdatabridge_http.so"
         }
     }
 }
