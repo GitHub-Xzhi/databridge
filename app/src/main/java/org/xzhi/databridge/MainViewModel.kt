@@ -234,6 +234,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         history = prefs.setHistoryAlias(path, alias)
     }
 
+    /** 删除一条历史播放记录。 */
+    fun removeHistory(path: String) {
+        history = prefs.removeHistory(path)
+    }
+
+    /** 清空全部历史播放记录。 */
+    fun clearHistory() {
+        history = prefs.clearHistory()
+    }
+
     // ---------- 播放副本准备器（B 方案） ----------
 
     /** 准备器的界面状态。 */

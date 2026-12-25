@@ -259,6 +259,8 @@ private fun AppScaffold(viewModel: MainViewModel) {
                         onOpenBrowser = { tab = TAB_BROWSER },
                         onPlayHistory = viewModel::playWithBridge,
                         onHistoryAliasChange = viewModel::setHistoryAlias,
+                        onDeleteHistory = viewModel::removeHistory,
+                        onClearHistory = viewModel::clearHistory,
                     )
 
                     tab == TAB_BROWSER -> BrowserScreen(

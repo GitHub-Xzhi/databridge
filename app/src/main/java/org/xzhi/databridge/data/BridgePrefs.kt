@@ -106,6 +106,21 @@ class BridgePrefs(context: Context) {
         return historyEntries
     }
 
+    /** 删除一条历史播放记录及其别名。 */
+    fun removeHistory(path: String): List<HistoryEntry> {
+        history = history.filterNot { it == path }
+        val aliases = historyAliases
+        if (path in aliases) historyAliases = aliases - path
+        return historyEntries
+    }
+
+    /** 清空全部历史播放记录及其别名。 */
+    fun clearHistory(): List<HistoryEntry> {
+        history = emptyList()
+        historyAliases = emptyMap()
+        return historyEntries
+    }
+
     /** 上次成功打开的目录完整路径，下次进入浏览页时恢复。 */
     var lastBrowserPath: String?
         get() = prefs.getString(KEY_BROWSER_PATH, null)?.takeIf { it.isNotBlank() }

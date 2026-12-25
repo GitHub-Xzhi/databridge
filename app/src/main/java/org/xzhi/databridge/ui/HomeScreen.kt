@@ -43,6 +43,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.ExpandLess
 import top.yukonga.miuix.kmp.icon.extended.ExpandMore
@@ -81,10 +82,16 @@ fun HomeScreen(
     onOpenBrowser: () -> Unit,
     onPlayHistory: (String) -> Unit,
     onHistoryAliasChange: (String, String) -> Unit,
+    onDeleteHistory: (String) -> Unit,
+    onClearHistory: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     // 正在编辑别名的历史条目路径；为 null 表示弹窗关闭。
     var aliasTarget by rememberSaveable { mutableStateOf<String?>(null) }
+    // 等待确认删除的历史条目路径；为 null 表示弹窗关闭。
+    var deleteTarget by rememberSaveable { mutableStateOf<String?>(null) }
+    // 是否显示「清空历史播放」确认弹窗。
+    var clearConfirm by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 96.dp),
@@ -177,6 +184,14 @@ fun HomeScreen(
                         text = "历史播放",
                         modifier = Modifier.weight(1f),
                     )
+                    if (history.isNotEmpty()) {
+                        TextButton(
+                            text = "清空",
+                            onClick = { clearConfirm = true },
+                            minHeight = 32.dp,
+                            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
                     Icon(
                         imageVector = if (expanded) MiuixIcons.ExpandLess else MiuixIcons.ExpandMore,
                         contentDescription = if (expanded) "收起历史播放" else "展开历史播放",
@@ -210,6 +225,12 @@ fun HomeScreen(
                                             description = if (entry.alias.isBlank()) "设置别名" else "编辑别名",
                                             onClick = { aliasTarget = entry.path },
                                         )
+                                        Spacer(Modifier.width(6.dp))
+                                        HistoryActionIcon(
+                                            icon = MiuixIcons.Delete,
+                                            description = "删除记录",
+                                            onClick = { deleteTarget = entry.path },
+                                        )
                                     },
                                 )
                             }
@@ -226,6 +247,87 @@ fun HomeScreen(
                     onClick = onOpenBrowser,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+            }
+        }
+    }
+
+    // 清空全部历史播放的确认弹窗。
+    if (clearConfirm) {
+        val aliasNote = if (history.any { it.alias.isNotBlank() }) "已设置的别名也会一并删除。" else ""
+        OverlayDialog(
+            show = true,
+            title = "清空历史播放",
+            onDismissRequest = { clearConfirm = false },
+        ) {
+            Text(
+                text = "确定清空全部历史播放记录吗？$aliasNote",
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
+                color = colors.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(
+                    text = "取消",
+                    onClick = { clearConfirm = false },
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = "清空",
+                    onClick = {
+                        clearConfirm = false
+                        onClearHistory()
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColors(
+                        color = colors.errorContainer,
+                        textColor = colors.onErrorContainer,
+                    ),
+                )
+            }
+        }
+    }
+
+    // 删除单条历史播放的确认弹窗。
+    val deleteEntry = deleteTarget?.let { target -> history.firstOrNull { it.path == target } }
+    if (deleteEntry != null) {
+        val aliasNote = if (deleteEntry.alias.isNotBlank()) "该条目设置的别名也会一并删除。" else ""
+        OverlayDialog(
+            show = true,
+            title = "删除历史记录",
+            onDismissRequest = { deleteTarget = null },
+        ) {
+            Text(
+                text = "确定从历史播放中删除「${deleteEntry.displayName}」吗？$aliasNote",
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
+                color = colors.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(
+                    text = "取消",
+                    onClick = { deleteTarget = null },
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = "删除",
+                    onClick = {
+                        deleteTarget = null
+                        onDeleteHistory(deleteEntry.path)
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColors(
+                        color = colors.errorContainer,
+                        textColor = colors.onErrorContainer,
+                    ),
                 )
             }
         }
