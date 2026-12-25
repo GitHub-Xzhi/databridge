@@ -20,6 +20,8 @@ import org.xzhi.databridge.bridge.BridgeUrl
 import org.xzhi.databridge.data.BridgePrefs
 import org.xzhi.databridge.data.HistoryEntry
 import org.xzhi.databridge.mx.MxPlayer
+import org.xzhi.databridge.prep.HardLinkGroup
+import org.xzhi.databridge.prep.HardLinkManager
 import org.xzhi.databridge.prep.PrepManager
 import org.xzhi.databridge.prep.PrepResult
 import org.xzhi.databridge.root.DirEntry
@@ -57,6 +59,14 @@ data class PrepState(
     val running: Boolean = false,
     val step: String = "",
     val result: PrepResult? = null,
+    val error: String? = null,
+)
+
+/** 硬链接管理页状态。 */
+data class HardLinksState(
+    val loading: Boolean = false,
+    val busy: Boolean = false,
+    val groups: List<HardLinkGroup> = emptyList(),
     val error: String? = null,
 )
 
@@ -345,6 +355,74 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 关闭准备器结果/错误弹窗。 */
     fun dismissPrep() {
         if (!prep.running) prep = PrepState()
+    }
+
+    // ---------- 硬链接管理 ----------
+
+    /** 硬链接管理页状态。 */
+    var hardLinks by mutableStateOf(HardLinksState())
+        private set
+
+    /** 扫描 Download/数据桥 下已准备的播放副本及哪些文件是硬链接。 */
+    fun loadHardLinks() {
+        if (hardLinks.loading || hardLinks.busy) return
+        hardLinks = hardLinks.copy(loading = true, error = null)
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) { runCatching { HardLinkManager.scan() } }
+            hardLinks = outcome.fold(
+                onSuccess = { hardLinks.copy(loading = false, groups = it, error = null) },
+                onFailure = { hardLinks.copy(loading = false, error = it.message ?: "读取硬链接失败") },
+            )
+        }
+    }
+
+    /** 删除一个硬链接/副本文件（不影响原始视频）。 */
+    fun deleteHardLinkFile(publicPath: String) {
+        if (hardLinks.busy) return
+        hardLinks = hardLinks.copy(busy = true)
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (!HardLinkManager.deleteFile(publicPath)) {
+                        error("删除失败，请确认已授予 root 权限")
+                    }
+                }
+            }
+            hardLinks = if (outcome.isSuccess) {
+                val groups = hardLinks.groups.mapNotNull { group ->
+                    val files = group.files.filterNot { it.publicPath == publicPath }
+                    if (files.isEmpty()) null else group.copy(files = files)
+                }
+                hardLinks.copy(busy = false, groups = groups)
+            } else {
+                hardLinks.copy(busy = false)
+            }
+            postMessage(outcome.fold(onSuccess = { "已删除" }, onFailure = { it.message ?: "删除失败" }))
+        }
+    }
+
+    /** 删除整个播放副本目录（其中的硬链接与副本文件一并移除）。 */
+    fun deleteHardLinkGroup(publicDir: String) {
+        if (hardLinks.busy) return
+        hardLinks = hardLinks.copy(busy = true)
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (!HardLinkManager.deleteGroup(publicDir)) {
+                        error("删除失败，请确认已授予 root 权限")
+                    }
+                }
+            }
+            hardLinks = if (outcome.isSuccess) {
+                hardLinks.copy(
+                    busy = false,
+                    groups = hardLinks.groups.filterNot { it.publicDir == publicDir },
+                )
+            } else {
+                hardLinks.copy(busy = false)
+            }
+            postMessage(outcome.fold(onSuccess = { "已删除整个副本" }, onFailure = { it.message ?: "删除失败" }))
+        }
     }
 
     /** 用 MX Player 按文件路径打开已准备好的 m3u8 副本。 */
