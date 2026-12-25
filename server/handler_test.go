@@ -40,7 +40,10 @@ func newTestEnv(t *testing.T) (string, http.Handler, *bool) {
 	}
 
 	write("Android/data/cc.vod.mov/files/Video/Download/abc/video_0.ts", "0123456789")
-	write("Android/data/cc.vod.mov/files/Video/Download/abc/index.m3u8", "#EXTM3U\n")
+	write("Android/data/cc.vod.mov/files/Video/Download/abc/index.m3u8",
+		"#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10.0,\n"+
+			"/storage/emulated/0/Android/data/cc.vod.mov/files/Video/Download/abc/video_0.ts\n"+
+			"#EXTINF:10.0,\nvideo_0.ts\n")
 	write("Android/data/other.txt", "other")
 	write("Download/out.txt", "out")
 
@@ -124,6 +127,45 @@ func TestServeFileAndContentType(t *testing.T) {
 	rec = do(h, http.MethodGet, fileBase+"/files/Video/Download/abc/index.m3u8")
 	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/vnd.apple.mpegurl") {
 		t.Fatalf("m3u8 的 Content-Type = %q，期望 application/vnd.apple.mpegurl", ct)
+	}
+}
+
+func TestM3u8AbsolutePathRewrite(t *testing.T) {
+	_, h, _ := newTestEnv(t)
+	target := fileBase + "/files/Video/Download/abc/index.m3u8"
+
+	rec := do(h, http.MethodGet, target)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("状态码 = %d，期望 200", rec.Code)
+	}
+	body := rec.Body.String()
+	wantAbs := "/t/" + testToken + testPublic + "/Android/data/cc.vod.mov/files/Video/Download/abc/video_0.ts"
+	if !strings.Contains(body, "\n"+wantAbs+"\n") {
+		t.Fatalf("绝对分片路径应补上令牌前缀，实际：%q", body)
+	}
+	if strings.Contains(body, "/t/"+testToken+"/t/") {
+		t.Fatalf("已经是令牌路径的行不应重复加前缀，实际：%q", body)
+	}
+	if !strings.Contains(body, "\nvideo_0.ts\n") {
+		t.Fatalf("相对分片路径应保持原样，实际：%q", body)
+	}
+	if !strings.HasPrefix(body, "#EXTM3U\n") {
+		t.Fatalf("注释与头部应保持原样，实际：%q", body)
+	}
+	if got := do(h, http.MethodGet, wantAbs).Code; got != http.StatusOK {
+		t.Fatalf("改写后的分片地址状态码 = %d，期望 200", got)
+	}
+
+	head := do(h, http.MethodHead, target)
+	if head.Code != http.StatusOK || head.Body.Len() != 0 {
+		t.Fatalf("HEAD 播放列表应返回 200 且无响应体，实际 %d，长度 %d", head.Code, head.Body.Len())
+	}
+
+	// 纯函数边界：CRLF、无令牌路径、已是 /t/ 前缀的行。
+	got := string(rewritePlaylistPaths([]byte("#EXTM3U\r\n/storage/a.ts\r\n/t/x/b.ts\r\n"), "tok"))
+	want := "#EXTM3U\r\n/t/tok/storage/a.ts\r\n/t/x/b.ts\r\n"
+	if got != want {
+		t.Fatalf("rewritePlaylistPaths = %q，期望 %q", got, want)
 	}
 }
 

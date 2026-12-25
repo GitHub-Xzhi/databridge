@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -151,7 +152,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.serveDir(w, r, realPath, publicPath)
 		return
 	}
-	h.serveFile(w, r, realPath, info)
+	h.serveFile(w, r, realPath, info, token)
 }
 
 // resolve 把公开路径映射为真实路径；不在允许范围（含符号链接逃逸）时返回 false。
@@ -196,7 +197,8 @@ func (h *handler) allowed(publicPath string) bool {
 }
 
 // serveFile 输出普通文件：MIME 由扩展名决定，Range 等由 http.ServeContent 处理。
-func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, realPath string, info fs.FileInfo) {
+// m3u8/m3u 会先改写站内绝对路径并补上令牌前缀，再整段输出。
+func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, realPath string, info fs.FileInfo, token string) {
 	f, err := os.Open(realPath)
 	if err != nil {
 		h.notFound(w)
@@ -206,7 +208,46 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, realPath str
 
 	w.Header().Set("Content-Type", contentTypeFor(realPath))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+
+	if ext := strings.ToLower(path.Ext(realPath)); ext == ".m3u8" || ext == ".m3u" {
+		data, err := io.ReadAll(f)
+		if err != nil {
+			h.notFound(w)
+			return
+		}
+		out := rewritePlaylistPaths(data, token)
+		w.Header().Set("Content-Length", strconv.Itoa(len(out)))
+		if r.Method == http.MethodHead {
+			return
+		}
+		_, _ = w.Write(out)
+		return
+	}
+
 	http.ServeContent(w, r, info.Name(), info.ModTime(), f)
+}
+
+// rewritePlaylistPaths 给 m3u8/m3u 中以 "/" 开头的资源行补上 /t/<token> 前缀。
+// 播放列表里的分片常写成 /storage/emulated/0/... 这样的站内绝对路径，播放器按主机根
+// 解析时会丢掉令牌前缀而 404；相对路径行无需改动，会相对当前播放列表地址（已含令牌）解析。
+func rewritePlaylistPaths(data []byte, token string) []byte {
+	lines := strings.Split(string(data), "\n")
+	changed := false
+	for i, raw := range lines {
+		line := strings.TrimSuffix(raw, "\r")
+		if line == "" || strings.HasPrefix(line, "#") || !strings.HasPrefix(line, "/") {
+			continue
+		}
+		if strings.HasPrefix(line, "/t/") {
+			continue
+		}
+		lines[i] = "/t/" + token + line + raw[len(line):]
+		changed = true
+	}
+	if !changed {
+		return data
+	}
+	return []byte(strings.Join(lines, "\n"))
 }
 
 // serveDir 输出一个最简目录页，方便在浏览器里核对（App 自己的列表走 root ls）。
