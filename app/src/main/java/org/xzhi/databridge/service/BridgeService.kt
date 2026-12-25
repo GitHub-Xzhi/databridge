@@ -21,6 +21,7 @@ import org.xzhi.databridge.MainActivity
 import org.xzhi.databridge.R
 import org.xzhi.databridge.bridge.BridgeManager
 import org.xzhi.databridge.bridge.BridgeState
+import org.xzhi.databridge.data.BridgePrefs
 
 /**
  * HTTP 桥前台服务：
@@ -49,10 +50,19 @@ class BridgeService : Service() {
             ACTION_STOP -> handleStop()
             else -> handleStart()
         }
-        return START_STICKY
+        // 非守护模式不依赖系统重建；退出或划掉 App 后由 App 主动停止服务。
+        return if (BridgePrefs(this).daemonEnabled) START_STICKY else START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (!BridgePrefs(this).daemonEnabled) {
+            // 非守护模式：划掉 App 任务后不保留后台服务与本地进程。
+            handleStop()
+        }
+        super.onTaskRemoved(rootIntent)
+    }
 
     override fun onDestroy() {
         scope.cancel()
@@ -143,8 +153,15 @@ class BridgeService : Service() {
 
         /** 停止 HTTP 桥前台服务（会一并停掉本地进程）。 */
         fun stop(context: Context) {
-            val intent = Intent(context, BridgeService::class.java).setAction(ACTION_STOP)
-            context.startService(intent)
+            val app = context.applicationContext
+            val intent = Intent(app, BridgeService::class.java).setAction(ACTION_STOP)
+            try {
+                app.startService(intent)
+            } catch (_: Exception) {
+                // Android 8+ 后台不允许启动 Service 时的兜底：直接停服务并异步结束本地进程。
+                app.stopService(Intent(app, BridgeService::class.java))
+                BridgeManager.stopAsync()
+            }
         }
     }
 }

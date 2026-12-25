@@ -214,6 +214,11 @@ object BridgeManager {
         _state.value = BridgeState()
     }
 
+    /** 在后台线程停止服务；供不支持从后台启动 Service 的兜底路径使用。 */
+    fun stopAsync() {
+        Thread({ stop() }, "databridge-stop").start()
+    }
+
     /**
      * 探测并接管已经在后台运行的服务（例如退出 App 后由守护进程保留的实例）。
      * 这样重新打开 App 时首页能显示「运行中」，也能直接手动停止。
