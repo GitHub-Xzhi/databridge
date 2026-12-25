@@ -75,6 +75,10 @@ object BridgeManager {
             return false
         }
 
+        // 先清掉可能残留的旧服务进程：App 被覆盖安装、进程被杀或系统重启前台服务时，
+        // 旧的 root 子进程不会跟着退出，继续占用端口会导致新实例绑定失败。
+        killStaleProcesses()
+
         val prefs = BridgePrefs(app)
         val token = prefs.token
         val port = prefs.port.coerceIn(0, 65535)
@@ -147,8 +151,7 @@ object BridgeManager {
                 process = null
                 activePort = 0
                 val message = synchronized(stderr) { stderr.toString().trim() }
-                    .ifEmpty { "本地服务未能启动（等待超时或进程提前退出）" }
-                _state.value = BridgeState(error = message)
+                _state.value = BridgeState(error = startErrorMessage(port, message))
                 false
             } else {
                 _state.value = BridgeState(running = true, port = listenPort[0])
@@ -190,6 +193,30 @@ object BridgeManager {
         activeToken = ""
         activePort = 0
         _state.value = BridgeState()
+    }
+
+    /**
+     * 杀掉残留的旧 DataBridge 服务进程（通过 root 的 ps 找出命令行含本服务二进制名的进程）。
+     * 只按二进制名匹配，覆盖覆盖安装后旧安装目录仍然存活的情况。
+     */
+    private fun killStaleProcesses() {
+        val lines = RootShell.run("ps -A -o PID,ARGS") ?: return
+        val pids = lines.mapNotNull { line ->
+            val pid = line.trim().substringBefore(' ').toIntOrNull() ?: return@mapNotNull null
+            pid.takeIf { line.contains(NATIVE_NAME) }
+        }
+        if (pids.isEmpty()) return
+        RootShell.run("kill -9 " + pids.joinToString(" "))
+        // 给内核一点时间回收监听套接字，避免紧接着的新进程绑定失败。
+        runCatching { Thread.sleep(100) }
+    }
+
+    /** 把 Go 服务的启动错误转成更容易理解的提示；识别不了就原样展示。 */
+    private fun startErrorMessage(port: Int, raw: String): String = when {
+        raw.isEmpty() -> "本地服务未能启动（等待超时或进程提前退出）"
+        raw.contains("address already in use", ignoreCase = true) ->
+            "端口 127.0.0.1:$port 已被占用：请关闭占用该端口的程序，或在「设置」里更换端口后重试。"
+        else -> raw
     }
 
     /** 请求 Go 服务的 __shutdown 接口（仅本机回环）。 */
