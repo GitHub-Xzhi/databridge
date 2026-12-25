@@ -197,19 +197,21 @@ object BridgeManager {
 
     /**
      * 杀掉残留的旧 DataBridge 服务进程。
-     * 直接遍历 /proc/<pid> 的 cmdline / comm 找本服务二进制，不依赖各机型 toybox ps 的
-     * 参数支持；覆盖安装后旧安装目录下的进程仍在运行的情况。
+     * 用单次 grep 批量扫描 /proc/<pid>/cmdline 与 comm，避免逐个进程 fork 外部命令
+     * 导致启动要等上数秒；不依赖各机型 toybox ps 的参数支持。
      */
     private fun killStaleProcesses() {
-        val script = """
-            for d in /proc/[0-9]*; do
-                [ "${'$'}{d##*/}" = "${'$'}${'$'}" ] && continue
-                if grep -qF "$NATIVE_NAME" "${'$'}d/cmdline" 2>/dev/null || grep -qF "libdatabridge" "${'$'}d/comm" 2>/dev/null; then
-                    kill -9 "${'$'}{d##*/}" 2>/dev/null
-                fi
-            done
-        """.trimIndent()
-        RootShell.runScript(script)
+        val matched = buildList {
+            RootShell.run("grep -lF ${RootShell.quote(NATIVE_NAME)} /proc/[0-9]*/cmdline 2>/dev/null")
+                ?.let(::addAll)
+            RootShell.run("grep -lF ${RootShell.quote("libdatabridge")} /proc/[0-9]*/comm 2>/dev/null")
+                ?.let(::addAll)
+        }
+        val pids = matched.mapNotNull { line ->
+            Regex("^/proc/(\\d+)/").find(line.trim())?.groupValues?.get(1)?.toIntOrNull()
+        }.distinct()
+        if (pids.isEmpty()) return
+        RootShell.run("kill -9 " + pids.joinToString(" "))
         // 给内核一点时间回收监听套接字，避免紧接着的新进程绑定失败。
         runCatching { Thread.sleep(150) }
     }
