@@ -22,7 +22,9 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -33,22 +35,27 @@ const version = "1.0.0"
 
 // serverConfig 是 HTTP 服务本体需要的启动参数。
 type serverConfig struct {
-	addr   string
-	token  string
-	root   string
-	public string
-	allow  string
+	addr      string
+	token     string
+	root      string
+	public    string
+	allow     string
+	parentPID int
 }
 
 // childArgs 生成给守护进程子进程（HTTP 服务本体）的参数，不包含 -daemon 以免递归守护。
 func (c serverConfig) childArgs() []string {
-	return []string{
+	args := []string{
 		"-addr", c.addr,
 		"-token", c.token,
 		"-root", c.root,
 		"-public", c.public,
 		"-allow", c.allow,
 	}
+	if c.parentPID > 0 {
+		args = append(args, "-parent", strconv.Itoa(c.parentPID))
+	}
+	return args
 }
 
 func main() {
@@ -58,6 +65,7 @@ func main() {
 	public := flag.String("public", "/storage/emulated/0", "URL 中对外暴露的路径前缀")
 	allow := flag.String("allow", "/storage/emulated/0/Android/data", "允许访问的公开路径前缀，逗号分隔")
 	daemon := flag.Bool("daemon", false, "守护进程模式：看护 HTTP 服务并在异常退出时自动重启")
+	parent := flag.Int("parent", 0, "父进程 PID；非 0 时父进程退出后服务自动停止（非守护模式下随 App 退出）")
 	showVersion := flag.Bool("version", false, "打印版本号后退出")
 	flag.Parse()
 
@@ -74,11 +82,12 @@ func main() {
 	signal.Ignore(syscall.SIGPIPE)
 
 	cfg := serverConfig{
-		addr:   *addr,
-		token:  *token,
-		root:   *root,
-		public: *public,
-		allow:  *allow,
+		addr:      *addr,
+		token:     *token,
+		root:      *root,
+		public:    *public,
+		allow:     *allow,
+		parentPID: *parent,
 	}
 	if *daemon {
 		os.Exit(runSupervisor(cfg))
@@ -89,21 +98,19 @@ func main() {
 // runServer 启动真正的 HTTP 服务本体，直到手动停服或收到终止信号。
 func runServer(cfg serverConfig) int {
 	logger := log.New(os.Stderr, "[databridge-http] ", log.LstdFlags)
-	// shutdownCh 在收到 POST /t/<token>/__shutdown 时关闭，用于让 App 优雅停服。
+	// shutdownCh 在收到 POST /t/<token>/__shutdown 或父进程退出时关闭，用于让 App 优雅停服。
 	shutdownCh := make(chan struct{})
+	var shutdownOnce sync.Once
+	requestShutdown := func() {
+		shutdownOnce.Do(func() { close(shutdownCh) })
+	}
 
 	handler, err := NewHandler(Options{
-		Token:  cfg.token,
-		Root:   cfg.root,
-		Public: cfg.public,
-		Allow:  strings.Split(cfg.allow, ","),
-		OnShutdown: func() {
-			select {
-			case <-shutdownCh:
-			default:
-				close(shutdownCh)
-			}
-		},
+		Token:      cfg.token,
+		Root:       cfg.root,
+		Public:     cfg.public,
+		Allow:      strings.Split(cfg.allow, ","),
+		OnShutdown: requestShutdown,
 	})
 	if err != nil {
 		logger.Fatalf("参数无效：%v", err)
@@ -137,6 +144,10 @@ func runServer(cfg serverConfig) int {
 		}
 		_ = server.Shutdown(context.Background())
 	}()
+	// 非守护模式随 App 存活：父进程（App）被系统回收或强杀后，服务自行退出，避免留下孤儿进程。
+	if cfg.parentPID > 0 {
+		go watchParent(cfg.parentPID, logger, requestShutdown)
+	}
 
 	if err := server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Fatalf("服务异常退出：%v", err)
@@ -218,6 +229,28 @@ func runSupervisor(cfg serverConfig) int {
 			_ = sig
 			return 0
 		case <-time.After(time.Second):
+		}
+	}
+}
+
+// processAlive 判断指定 PID 的进程是否仍然存在。
+func processAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	err := syscall.Kill(pid, 0)
+	return err == nil || errors.Is(err, syscall.EPERM)
+}
+
+// watchParent 每隔一秒检查父进程是否存活；父进程消失后调用 onGone 停止服务。
+func watchParent(pid int, logger *log.Logger, onGone func()) {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		if !processAlive(pid) {
+			logger.Printf("父进程 %d 已退出，服务随之停止", pid)
+			onGone()
+			return
 		}
 	}
 }
