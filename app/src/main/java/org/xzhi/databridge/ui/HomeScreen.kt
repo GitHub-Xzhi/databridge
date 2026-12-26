@@ -435,8 +435,17 @@ private fun SwipeableHistoryRow(
     val deletePx = with(density) { actionWidth.toPx() }
     val leftActionsPx = with(density) { leftActionsWidth.toPx() }
     val offsetState = remember(entry.path) { mutableFloatStateOf(0f) }
+    // 当前手势的起始状态：1 = 左侧按钮已展开，-1 = 右侧删除已展开，0 = 关闭状态。
+    // 已展开时只允许往回收起，避免左滑关闭时顺势把「删除」按钮滑出来。
+    var dragMode by remember(entry.path) { mutableStateOf(0) }
+    val flingVelocity = with(density) { 300.dp.toPx() }
     val dragState = rememberDraggableState { delta ->
-        offsetState.floatValue = (offsetState.floatValue + delta).coerceIn(-deletePx, leftActionsPx)
+        val next = offsetState.floatValue + delta
+        offsetState.floatValue = when (dragMode) {
+            1 -> next.coerceIn(0f, leftActionsPx)
+            -1 -> next.coerceIn(-deletePx, 0f)
+            else -> next.coerceIn(-deletePx, leftActionsPx)
+        }
     }
 
     // 其他条目滑开时收起当前条目。
@@ -453,12 +462,29 @@ private fun SwipeableHistoryRow(
             .draggable(
                 state = dragState,
                 orientation = Orientation.Horizontal,
-                onDragStopped = {
+                onDragStarted = {
+                    dragMode = when {
+                        offsetState.floatValue > 0f -> 1
+                        offsetState.floatValue < 0f -> -1
+                        else -> 0
+                    }
+                },
+                onDragStopped = { velocity ->
+                    val current = offsetState.floatValue
                     val target = when {
-                        offsetState.floatValue <= -deletePx * 0.4f -> -deletePx
-                        offsetState.floatValue >= leftActionsPx * 0.35f -> leftActionsPx
+                        // 已展开左侧「目录/别名」：向左回拖一段或快速左滑即关闭。
+                        dragMode == 1 -> {
+                            if (current >= leftActionsPx * 0.8f && velocity >= 0f) leftActionsPx else 0f
+                        }
+                        // 已展开右侧「删除」：向右回拖一段或快速右滑即关闭。
+                        dragMode == -1 -> {
+                            if (current <= -deletePx * 0.8f && velocity <= 0f) -deletePx else 0f
+                        }
+                        current <= -deletePx * 0.3f || (velocity < -flingVelocity && current < 0f) -> -deletePx
+                        current >= leftActionsPx * 0.28f || (velocity > flingVelocity && current > 0f) -> leftActionsPx
                         else -> 0f
                     }
+                    dragMode = 0
                     if (target != 0f) {
                         onReveal()
                         animateSwipeTo(offsetState, target)
