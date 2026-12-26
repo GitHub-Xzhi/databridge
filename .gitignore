@@ -20,6 +20,9 @@ signing.properties
 dist/*.apk
 server/bin/
 
+# Go 本地服务编译产物（由 server/build.sh 生成）
+app/src/main/jniLibs/arm64-v8a/libdatabridge_http.so
+
 # IDE / OS
 .idea/
 *.iml
