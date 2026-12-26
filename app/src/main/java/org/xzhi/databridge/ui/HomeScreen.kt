@@ -153,6 +153,15 @@ fun HomeScreen(
                         ) {
                             Text("停止服务")
                         }
+                    } else if (rootStatus == RootStatus.DENIED) {
+                        // 未授权 root 时无法启动服务，主按钮改为重新申请授权。
+                        Button(
+                            onClick = onRequestRoot,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                        ) {
+                            Text("重新授权")
+                        }
                     } else {
                         Button(
                             onClick = onStart,
@@ -163,27 +172,15 @@ fun HomeScreen(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(
+                    Text(
+                        text = rootStatusText(rootStatus),
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = if (rootStatus == RootStatus.DENIED) colors.error else colors.onSurfaceVariantSummary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = rootStatusText(rootStatus),
-                            fontSize = 13.sp,
-                            color = if (rootStatus == RootStatus.DENIED) colors.error else colors.onSurfaceVariantSummary,
-                        )
-                        if (rootStatus == RootStatus.DENIED) {
-                            TextButton(
-                                text = "重新授权",
-                                onClick = onRequestRoot,
-                                minHeight = 32.dp,
-                                insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            )
-                        }
-                    }
+                    )
                 }
             }
         }
