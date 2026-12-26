@@ -86,7 +86,7 @@ fun AboutScreen(onOpenUrl: (String) -> Unit) {
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "版本 ${BuildConfig.VERSION_NAME}",
+                        text = "版本：${BuildConfig.VERSION_NAME}",
                         fontSize = 13.sp,
                         color = colors.onSurfaceVariantSummary,
                     )
