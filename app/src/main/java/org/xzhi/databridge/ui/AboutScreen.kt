@@ -1,20 +1,23 @@
 package org.xzhi.databridge.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,9 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,26 +38,88 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 源代码地址（占位，后续可替换为实际仓库地址）。 */
+/** 源代码地址。 */
 const val SOURCE_CODE_URL = "https://github.com/GitHub-Xzhi/databridge"
 
+/** 作者主页地址。 */
+const val AUTHOR_HOMEPAGE_URL = "https://github.com/GitHub-Xzhi"
+
+/** Apache 2.0 许可证全文地址。 */
+private const val APACHE_LICENSE_2_0_URL = "https://www.apache.org/licenses/LICENSE-2.0"
+
+/** 开源许可证条目：组件名称、版本、作者与可跳转的许可证。 */
+private data class OpenSourceComponent(
+    val name: String,
+    val version: String,
+    val author: String,
+    val license: String,
+    val licenseUrl: String,
+)
+
+/** 第三方开源组件清单（参考密匣关于页的开源许可证样式）。 */
+private val OPEN_SOURCE_COMPONENTS: List<OpenSourceComponent> = listOf(
+    OpenSourceComponent(
+        name = "MIUIX",
+        version = "0.9.4",
+        author = "compose-miuix-ui contributors",
+        license = "Apache License 2.0",
+        licenseUrl = APACHE_LICENSE_2_0_URL,
+    ),
+    OpenSourceComponent(
+        name = "Jetpack Compose / Compose Multiplatform",
+        version = "1.12.0",
+        author = "The Android Open Source Project / JetBrains s.r.o.",
+        license = "Apache License 2.0",
+        licenseUrl = APACHE_LICENSE_2_0_URL,
+    ),
+    OpenSourceComponent(
+        name = "AndroidX Activity",
+        version = "1.13.1",
+        author = "The Android Open Source Project",
+        license = "Apache License 2.0",
+        licenseUrl = APACHE_LICENSE_2_0_URL,
+    ),
+    OpenSourceComponent(
+        name = "AndroidX Lifecycle",
+        version = "2.11.1",
+        author = "The Android Open Source Project",
+        license = "Apache License 2.0",
+        licenseUrl = APACHE_LICENSE_2_0_URL,
+    ),
+    OpenSourceComponent(
+        name = "Kotlin 标准库",
+        version = "2.4.20",
+        author = "JetBrains s.r.o. and Kotlin Programming Language contributors",
+        license = "Apache License 2.0",
+        licenseUrl = APACHE_LICENSE_2_0_URL,
+    ),
+    OpenSourceComponent(
+        name = "kotlinx.coroutines",
+        version = "1.10.2",
+        author = "JetBrains s.r.o.",
+        license = "Apache License 2.0",
+        licenseUrl = APACHE_LICENSE_2_0_URL,
+    ),
+    OpenSourceComponent(
+        name = "libsu",
+        version = "6.0.0",
+        author = "topjohnwu",
+        license = "Apache License 2.0",
+        licenseUrl = APACHE_LICENSE_2_0_URL,
+    ),
+)
+
 /**
- * 关于页：作者、版本、源代码地址与开源协议。
+ * 关于页：作者、版本、源代码、作者主页与开源许可证。
  */
 @Composable
 fun AboutScreen(onOpenUrl: (String) -> Unit) {
     val colors = MiuixTheme.colorScheme
-    val context = LocalContext.current
-    var showLicense by remember { mutableStateOf(false) }
-    val licenseText = remember {
-        context.resources.openRawResource(R.raw.apache_license_2_0)
-            .bufferedReader()
-            .use { it.readText() }
-    }
+    var showLicenses by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -118,42 +182,102 @@ fun AboutScreen(onOpenUrl: (String) -> Unit) {
                         onClick = { onOpenUrl(SOURCE_CODE_URL) },
                     )
                     ArrowPreference(
-                        title = "开源协议",
-                        summary = "Apache License 2.0",
-                        onClick = { showLicense = true },
+                        title = "作者主页",
+                        summary = AUTHOR_HOMEPAGE_URL,
+                        onClick = { onOpenUrl(AUTHOR_HOMEPAGE_URL) },
+                    )
+                    ArrowPreference(
+                        title = "开源许可证",
+                        summary = "第三方开源组件许可清单",
+                        onClick = { showLicenses = true },
                     )
                 }
             }
         }
     }
 
-    if (showLicense) {
-        OverlayDialog(
-            show = true,
-            title = "Apache License 2.0",
-            onDismissRequest = { showLicense = false },
-            content = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
+    if (showLicenses) {
+        OpenSourceLicensesSheet(
+            onDismiss = { showLicenses = false },
+            onOpenUrl = onOpenUrl,
+        )
+    }
+}
+
+/** 开源许可证面板：展示第三方组件清单，点击组件卡片可在浏览器打开许可证全文。 */
+@Composable
+private fun OpenSourceLicensesSheet(
+    onDismiss: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    OverlayBottomSheet(
+        show = true,
+        title = "开源许可证",
+        onDismissRequest = onDismiss,
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(items = OPEN_SOURCE_COMPONENTS, key = { it.name }) { component ->
+                Card(
+                    onClick = { onOpenUrl(component.licenseUrl) },
+                    modifier = Modifier.fillMaxWidth(),
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 ) {
-                    Text(
-                        text = licenseText,
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
-                        color = colors.onSurfaceVariantSummary,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = component.name,
+                                modifier = Modifier.weight(1f),
+                                style = MiuixTheme.textStyles.body1,
+                                color = colors.onSurface,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = component.version,
+                                fontSize = 12.sp,
+                                color = colors.onSurfaceVariantSummary,
+                            )
+                        }
+                        Text(
+                            text = component.author,
+                            style = MiuixTheme.textStyles.body2,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(colors.primaryContainer)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = component.license,
+                                fontSize = 12.sp,
+                                color = colors.onPrimaryContainer,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
                 }
-                Spacer(Modifier.height(8.dp))
+            }
+            item(key = "close") {
                 TextButton(
                     text = "关闭",
-                    onClick = { showLicense = false },
+                    onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
-            },
-        )
+            }
+        }
     }
 }
