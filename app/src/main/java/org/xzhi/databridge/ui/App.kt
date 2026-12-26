@@ -58,6 +58,7 @@ import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.NavigationBarDefaults
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.SnackbarHost
@@ -326,6 +327,10 @@ private fun AppScaffold(viewModel: MainViewModel) {
             // FloatingNavigationBar 的 modifier 会落到内层 Row 上，所以外面再包一层 Box 负责贴底居中。
             // 二级页面不显示导航栏。
             if (!isSecondaryPage) {
+                // 选中页签的图标使用与主按钮一致的主题蓝色作为激活色。
+                val navItemColors = NavigationBarDefaults.navigationBarItemColors(
+                    selectedContentColor = colors.primary,
+                )
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -341,18 +346,21 @@ private fun AppScaffold(viewModel: MainViewModel) {
                             onClick = { tab = TAB_HOME },
                             icon = MiuixIcons.Home,
                             label = "首页",
+                            colors = navItemColors,
                         )
                         FloatingNavigationBarItem(
                             selected = tab == TAB_BROWSER,
                             onClick = { tab = TAB_BROWSER },
                             icon = MiuixIcons.Folder,
                             label = "浏览",
+                            colors = navItemColors,
                         )
                         FloatingNavigationBarItem(
                             selected = tab == TAB_SETTINGS,
                             onClick = { tab = TAB_SETTINGS },
                             icon = MiuixIcons.Settings,
                             label = "设置",
+                            colors = navItemColors,
                         )
                     }
                 }
